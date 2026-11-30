@@ -3,10 +3,11 @@
 ## Notes
 
 - RTL modules: `m_fpt_csi2rx_core` (`00_src/rtl/m_fpt_csi2rx_core.sv`), which connects the 14 blocks, the asynchronous FIFO wrapper and the reset synchronisers, and the FTEL wrapper `m_fpt_csi2rx_wrap` (`00_src/rtl/m_fpt_csi2rx_wrap.sv`), which only renames the ports.
-- Reference: FTEL_IP_MIPI_CSI-2_CONTROLLER_MAS_v1.4.
+- Reference: FTEL_IP_MIPI_CSI-2_CONTROLLER_MAS_v1.5.
 - `m_fpt_csi2rx_wrap` has the same parameters as `m_fpt_csi2rx_core` and passes each one to `u_csi2rx_core_0` under the same name; they are listed once, in the core table.
 - Instance `u_<block>_0` is the block whose module is `m_fpt_<block>`.
 - Net `w_bNN_<port>` is driven by port `o_<port>` of Block No. NN, and `w_async_<port>` by the asynchronous FIFO wrapper. A combinational `w_bNN_<port>` instead feeds input `i_<port>` of Block No. NN and is assembled from other nets (lane vectors, one bit of a vector).
+- The core resets are `resetn` synchronised into each datapath clock domain (`rxbyteclkhs`, `sys_clk`, `mm_aclk`, `axis_aclk`): asserted asynchronously, released on that clock. The AXI4-Stream ports (`m_axis_*`) run on `axis_aclk`, the ISP clock; their reset `axis_resetn` is the output of the `axis_aclk` synchroniser.
 - In a spec name, `_x` / `_0` … `_3` is the data lane index; the lane ports keep four lanes for every `MAX_LANES`.
 - The wrapper ports follow the FTEL wrapper naming (`i_csi2rx_…`, `o_csi2rx_…`, with `axis`, `axi` or `axil` for a bus port); their spec name is the port name of the core in the specs.
 - Spec name `-`: RTL-only name, not defined in the specs.
@@ -20,6 +21,7 @@
 | `i_sys_clk` | `sys_clk` | input port |
 | `i_mm_aclk` | `mm_aclk` | input port |
 | `i_lite_aclk` | `lite_aclk` | input port |
+| `i_axis_aclk` | `axis_aclk` | input port |
 | `i_resetn` | `resetn` | input port |
 | `i_lite_aresetn` | `lite_aresetn` | input port |
 | `i_cl_stopstate` | `cl_stopstate` | input port |
@@ -171,6 +173,7 @@
 | `PARA_META_FIFO_DEPTH` | `META_FIFO_DEPTH` | parameter |
 | `PARA_SYNC_STAGES` | `SYNC_STAGES` | parameter |
 | `PARA_RST_TAIL` | `RST_TAIL` | parameter |
+| `PARA_AXIS_FIFO_DEPTH` | `AXIS_FIFO_DEPTH` | parameter |
 | `PARA_AXI_DATA_WIDTH` | `AXI_DATA_WIDTH` | parameter |
 | `PARA_AXI_ADDR_WIDTH` | `AXI_ADDR_WIDTH` | parameter |
 | `PARA_AXI_ID_WIDTH` | `AXI_ID_WIDTH` | parameter |
@@ -206,9 +209,11 @@
 | `reg_rxbyteclkhs_rst_sync` | - | flip-flop |
 | `reg_sys_clk_rst_sync` | - | flip-flop |
 | `reg_mm_aclk_rst_sync` | - | flip-flop |
+| `reg_axis_aclk_rst_sync` | - | flip-flop |
 | `w_rxbyteclkhs_resetn` | `resetn (rxbyteclkhs domain)` | combinational |
 | `w_sys_resetn` | `resetn (sys_clk domain)` | combinational |
 | `w_mm_resetn` | `resetn (mm_aclk domain)` | combinational |
+| `w_axis_resetn` | `axis_resetn` | combinational |
 | `w_b01_rxbyteclkhs` | `rxbyteclkhs` | net |
 | `w_b01_errsoths_0` | `errsoths_0` | net |
 | `w_b01_errsoths_1` | `errsoths_1` | net |
@@ -524,6 +529,7 @@
 | `i_csi2rx_sys_clk` | `sys_clk` | input port |
 | `i_csi2rx_mm_aclk` | `mm_aclk` | input port |
 | `i_csi2rx_lite_aclk` | `lite_aclk` | input port |
+| `i_csi2rx_axis_aclk` | `axis_aclk` | input port |
 | `i_csi2rx_reset_n` | `resetn` | input port |
 | `i_csi2rx_lite_areset_n` | `lite_aresetn` | input port |
 | `i_csi2rx_cl_stopstate` | `cl_stopstate` | input port |

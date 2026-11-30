@@ -1,18 +1,18 @@
 // Module      : m_fpt_csi2rx_wrap
 // Block       : TOP - MIPI CSI-2 RX Controller FTEL wrapper
-// Spec        : FTEL_IP_MIPI_CSI-2_CONTROLLER_MAS_v1.4
-// Date        : 2026-11-22
+// Spec        : FTEL_IP_MIPI_CSI-2_CONTROLLER_MAS_v1.5
+// Date        : 2026-11-29
 // Description : FTEL wrapper of the CSI-2 RX core: port renaming only, no logic
 `timescale 1ns/1ps
 `default_nettype none
 
 module m_fpt_csi2rx_wrap #(
   // Parameter Description: Physical data lanes wired to the D-PHY; shared by B01, B02, B11 and B14.
-  // Parameter values: 1, 2 or 4; default is 2.
+  // Parameter values: 1, 2 or 4; default is 4.
   // Parameter unit: count
-  parameter logic [31:0] PARA_MAX_LANES = 32'd2,
+  parameter logic [31:0] PARA_MAX_LANES = 32'd4,
   // Parameter Description: Depth of each lane deskew FIFO of B02; must exceed PARA_FIFO_AF_MARGIN.
-  // Parameter values: legal set checked by B02; default is 8.
+  // Parameter values: integer above PARA_FIFO_AF_MARGIN; default is 8.
   // Parameter unit: byte
   parameter logic [31:0] PARA_SKEW_DEPTH = 32'd8,
   // Parameter Description: Free entries left in a B02 deskew FIFO when it reports almost full.
@@ -56,10 +56,10 @@ module m_fpt_csi2rx_wrap #(
   // Parameter unit: count
   parameter logic [31:0] PARA_N_EXTRACT = 32'd2,
   // Parameter Description: Entries of the B09 metadata staging FIFO.
-  // Parameter values: legal set checked by B09; default is 16.
+  // Parameter values: power of two, at least 2; default is 16.
   // Parameter unit: count
   parameter logic [31:0] PARA_META_FIFO_DEPTH = 32'd16,
-  // Parameter Description: Synchroniser flops per crossing: B11, B13, B14, Async FIFO, core resets.
+  // Parameter Description: Synchroniser flops per crossing: B11-B14, Async FIFO, core resets.
   // Parameter values: 2 or 3; default is 2.
   // Parameter unit: count
   parameter logic [31:0] PARA_SYNC_STAGES = 32'd2,
@@ -67,6 +67,10 @@ module m_fpt_csi2rx_wrap #(
   // Parameter values: 2 x (PARA_SYNC_STAGES + 2) + 1 to 65535; default is 256.
   // Parameter unit: cycle
   parameter logic [31:0] PARA_RST_TAIL = 32'd256,
+  // Parameter Description: Entries of the B12 FIFO from sys_clk to axis_aclk.
+  // Parameter values: legal set checked by B12; default is 16.
+  // Parameter unit: count
+  parameter logic [31:0] PARA_AXIS_FIFO_DEPTH = 32'd16,
   // Parameter Description: Width of the AXI4 write data bus of B13 and of the core.
   // Parameter values: 32 or 64; default is 64.
   // Parameter unit: bit
@@ -121,6 +125,7 @@ module m_fpt_csi2rx_wrap #(
   input  wire                              i_csi2rx_sys_clk,
   input  wire                              i_csi2rx_mm_aclk,
   input  wire                              i_csi2rx_lite_aclk,
+  input  wire                              i_csi2rx_axis_aclk,
 
   // Resets: asynchronous, active low
   input  wire                              i_csi2rx_reset_n,
@@ -217,14 +222,14 @@ module m_fpt_csi2rx_wrap #(
   output logic                             o_csi2rx_forcerxmode_3,
   output logic                             o_csi2rx_phy_core_rst,
 
-  // AXI4-Stream master to the ISP (axis_aclk = sys_clk)
-  output logic [63:0]                      o_csi2rx_axis_tdata,
+  // AXI4-Stream master to the ISP (axis_aclk)
+  output logic [15:0]                      o_csi2rx_axis_tdata,
   output logic                             o_csi2rx_axis_tvalid,
   input  wire                              i_csi2rx_axis_tready,
   output logic                             o_csi2rx_axis_tlast,
   output logic [1:0]                       o_csi2rx_axis_tuser,
   output logic [1:0]                       o_csi2rx_axis_tid,
-  output logic [7:0]                       o_csi2rx_axis_tkeep,
+  output logic [1:0]                       o_csi2rx_axis_tkeep,
 
   // AXI4 write-only manager to DDR (mm_aclk)
   output logic [PARA_AXI_ADDR_WIDTH-1:0]   o_csi2rx_axi_awaddr,
@@ -293,6 +298,7 @@ module m_fpt_csi2rx_wrap #(
     .PARA_META_FIFO_DEPTH      (PARA_META_FIFO_DEPTH),
     .PARA_SYNC_STAGES          (PARA_SYNC_STAGES),
     .PARA_RST_TAIL             (PARA_RST_TAIL),
+    .PARA_AXIS_FIFO_DEPTH      (PARA_AXIS_FIFO_DEPTH),
     .PARA_AXI_DATA_WIDTH       (PARA_AXI_DATA_WIDTH),
     .PARA_AXI_ADDR_WIDTH       (PARA_AXI_ADDR_WIDTH),
     .PARA_AXI_ID_WIDTH         (PARA_AXI_ID_WIDTH),
@@ -310,6 +316,7 @@ module m_fpt_csi2rx_wrap #(
     .i_sys_clk          (i_csi2rx_sys_clk),
     .i_mm_aclk          (i_csi2rx_mm_aclk),
     .i_lite_aclk        (i_csi2rx_lite_aclk),
+    .i_axis_aclk        (i_csi2rx_axis_aclk),
     .i_resetn           (i_csi2rx_reset_n),
     .i_lite_aresetn     (i_csi2rx_lite_areset_n),
     .i_cl_stopstate     (i_csi2rx_cl_stopstate),
