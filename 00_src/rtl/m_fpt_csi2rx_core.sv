@@ -1,18 +1,18 @@
 // Module      : m_fpt_csi2rx_core
 // Block       : TOP - MIPI CSI-2 RX Controller core
-// Spec        : FTEL_IP_MIPI_CSI-2_CONTROLLER_MAS_v1.4
-// Date        : 2026-11-22
+// Spec        : FTEL_IP_MIPI_CSI-2_CONTROLLER_MAS_v1.5
+// Date        : 2026-11-29
 // Description : CSI-2 RX core: 14 blocks, B02-B03 Async FIFO and datapath reset synchronisers
 `timescale 1ns/1ps
 `default_nettype none
 
 module m_fpt_csi2rx_core #(
   // Parameter Description: Physical data lanes wired to the D-PHY; shared by B01, B02, B11 and B14.
-  // Parameter values: 1, 2 or 4; default is 2.
+  // Parameter values: 1, 2 or 4; default is 4.
   // Parameter unit: count
-  parameter logic [31:0] PARA_MAX_LANES = 32'd2,
+  parameter logic [31:0] PARA_MAX_LANES = 32'd4,
   // Parameter Description: Depth of each lane deskew FIFO of B02; must exceed PARA_FIFO_AF_MARGIN.
-  // Parameter values: legal set checked by B02; default is 8.
+  // Parameter values: integer above PARA_FIFO_AF_MARGIN; default is 8.
   // Parameter unit: byte
   parameter logic [31:0] PARA_SKEW_DEPTH = 32'd8,
   // Parameter Description: Free entries left in a B02 deskew FIFO when it reports almost full.
@@ -56,10 +56,10 @@ module m_fpt_csi2rx_core #(
   // Parameter unit: count
   parameter logic [31:0] PARA_N_EXTRACT = 32'd2,
   // Parameter Description: Entries of the B09 metadata staging FIFO.
-  // Parameter values: legal set checked by B09; default is 16.
+  // Parameter values: power of two, at least 2; default is 16.
   // Parameter unit: count
   parameter logic [31:0] PARA_META_FIFO_DEPTH = 32'd16,
-  // Parameter Description: Synchroniser flops per crossing: B11, B13, B14, Async FIFO, core resets.
+  // Parameter Description: Synchroniser flops per crossing: B11-B14, Async FIFO, core resets.
   // Parameter values: 2 or 3; default is 2.
   // Parameter unit: count
   parameter logic [31:0] PARA_SYNC_STAGES = 32'd2,
@@ -67,6 +67,10 @@ module m_fpt_csi2rx_core #(
   // Parameter values: 2 x (PARA_SYNC_STAGES + 2) + 1 to 65535; default is 256.
   // Parameter unit: cycle
   parameter logic [31:0] PARA_RST_TAIL = 32'd256,
+  // Parameter Description: Entries of the B12 FIFO from sys_clk to axis_aclk.
+  // Parameter values: legal set checked by B12; default is 16.
+  // Parameter unit: count
+  parameter logic [31:0] PARA_AXIS_FIFO_DEPTH = 32'd16,
   // Parameter Description: Width of the AXI4 write data bus of B13 and of the core.
   // Parameter values: 32 or 64; default is 64.
   // Parameter unit: bit
@@ -121,6 +125,7 @@ module m_fpt_csi2rx_core #(
   input  wire                              i_sys_clk,
   input  wire                              i_mm_aclk,
   input  wire                              i_lite_aclk,
+  input  wire                              i_axis_aclk,
 
   // Resets: asynchronous, active low
   input  wire                              i_resetn,
@@ -217,14 +222,14 @@ module m_fpt_csi2rx_core #(
   output logic                             o_forcerxmode_3,
   output logic                             o_phy_core_rst,
 
-  // AXI4-Stream master to the ISP (axis_aclk = sys_clk)
-  output logic [63:0]                      o_m_axis_tdata,
+  // AXI4-Stream master to the ISP (axis_aclk)
+  output logic [15:0]                      o_m_axis_tdata,
   output logic                             o_m_axis_tvalid,
   input  wire                              i_m_axis_tready,
   output logic                             o_m_axis_tlast,
   output logic [1:0]                       o_m_axis_tuser,
   output logic [1:0]                       o_m_axis_tid,
-  output logic [7:0]                       o_m_axis_tkeep,
+  output logic [1:0]                       o_m_axis_tkeep,
 
   // AXI4 write-only manager to DDR (mm_aclk)
   output logic [PARA_AXI_ADDR_WIDTH-1:0]   o_m_axi4_awaddr,
@@ -294,9 +299,11 @@ module m_fpt_csi2rx_core #(
   logic w_rst_async_n;
   logic [PARA_SYNC_STAGES-1:0] reg_rxbyteclkhs_rst_sync;
   logic [PARA_SYNC_STAGES-1:0] reg_sys_clk_rst_sync;
+  logic [PARA_SYNC_STAGES-1:0] reg_axis_aclk_rst_sync;
   logic w_rxbyteclkhs_resetn;
   logic w_sys_resetn;
   logic w_mm_resetn;
+  logic w_axis_resetn;
 
   // Outputs of B01 PHY Protocol Interface (PPI)
   logic       w_b01_cl_stopstate;
@@ -661,10 +668,21 @@ module m_fpt_csi2rx_core #(
     end
   end
 
+  // axis_aclk reset synchroniser: same structure in the ISP clock domain (stream side of B12).
+  // Stays in reset while axis_aclk is stopped; the ISP is reset together with the IP.
+  always_ff @(posedge i_axis_aclk or negedge w_rst_async_n) begin : p_ff_axis_aclk_rst_sync
+    if (!w_rst_async_n) begin
+      reg_axis_aclk_rst_sync <= '0;
+    end else begin
+      reg_axis_aclk_rst_sync <= {reg_axis_aclk_rst_sync[PARA_SYNC_STAGES-2:0], 1'b1};
+    end
+  end
+
   // Domain resets are the last flop of each synchroniser.
   always_comb begin : p_com_domain_rst
     w_rxbyteclkhs_resetn = reg_rxbyteclkhs_rst_sync[PARA_SYNC_STAGES-1];
     w_sys_resetn         = reg_sys_clk_rst_sync[PARA_SYNC_STAGES-1];
+    w_axis_resetn        = reg_axis_aclk_rst_sync[PARA_SYNC_STAGES-1];
   end
 
   // mm_aclk reset: own synchroniser when mm_aclk is asynchronous to sys_clk; with one clock
@@ -1399,11 +1417,16 @@ module m_fpt_csi2rx_core #(
   // ------------------------------------------------------------------------------------------
   // B12 - AXI4-Stream Master
   // ------------------------------------------------------------------------------------------
-  // AXI4-Stream master towards the ISP (axis_aclk, the sys_clk net).
-  // asm_abort_done is for observation only and stays open.
-  m_fpt_axi4_stream u_axi4_stream_0 (
-    .i_axis_aclk       (i_sys_clk),
+  // AXI4-Stream master towards the ISP: fbs side on sys_clk, 16-bit stream on axis_aclk.
+  // i_axis_aclk is the ISP clock port; asm_abort_done is for observation only and stays open.
+  m_fpt_axi4_stream #(
+    .PARA_SYNC_STAGES     (PARA_SYNC_STAGES),
+    .PARA_AXIS_FIFO_DEPTH (PARA_AXIS_FIFO_DEPTH)
+  ) u_axi4_stream_0 (
+    .i_sys_clk         (i_sys_clk),
+    .i_axis_aclk       (i_axis_aclk),
     .i_resetn          (w_sys_resetn),
+    .i_axis_resetn     (w_axis_resetn),
     .i_soft_reset      (w_b14_soft_reset_sys),
     .i_fbs_data        (w_b08_fbs_data),
     .i_fbs_valid       (w_b08_fbs_valid),
