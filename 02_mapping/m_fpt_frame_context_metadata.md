@@ -3,7 +3,7 @@
 ## Notes
 
 - RTL module: `m_fpt_frame_context_metadata` (`00_src/rtl/m_fpt_frame_context_metadata.sv`).
-- Reference: FTEL_IP_MIPI_CSI-2_CONTROLLER_MAS_v1.4.
+- Reference: FTEL_IP_MIPI_CSI-2_CONTROLLER_MAS_v1.5.
 - The `_vcn` suffix in a spec name is the virtual channel index; output ports are split into one port per channel, `_vc0` / `_vc1`. In an RTL name, `[n]` is the per-channel array element (n = 0 … 1) and `[s]` is the capture slot element (s = 0 … 1); the spec names use the `_vcn` / `_s` suffix.
 - `gen_extract.` is the generate block built when `PARA_N_EXTRACT` > 0 (embedded data field extraction); `gen_no_extract.` is built when `PARA_N_EXTRACT` = 0.
 - Spec name `-`: RTL-only name, not defined in the specs.

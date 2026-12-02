@@ -1,16 +1,16 @@
 // Module      : m_fpt_csi2rx_wrap
 // Block       : TOP - MIPI CSI-2 RX Controller FTEL wrapper
 // Spec        : FTEL_IP_MIPI_CSI-2_CONTROLLER_MAS_v1.5
-// Date        : 2026-11-29
+// Date        : 2026-12-02
 // Description : FTEL wrapper of the CSI-2 RX core: port renaming only, no logic
 `timescale 1ns/1ps
 `default_nettype none
 
 module m_fpt_csi2rx_wrap #(
   // Parameter Description: Physical data lanes wired to the D-PHY; shared by B01, B02, B11 and B14.
-  // Parameter values: 1, 2 or 4; default is 4.
+  // Parameter values: 1, 2 or 4; default is 2.
   // Parameter unit: count
-  parameter logic [31:0] PARA_MAX_LANES = 32'd4,
+  parameter logic [31:0] PARA_MAX_LANES = 32'd2,
   // Parameter Description: Depth of each lane deskew FIFO of B02; must exceed PARA_FIFO_AF_MARGIN.
   // Parameter values: integer above PARA_FIFO_AF_MARGIN; default is 8.
   // Parameter unit: byte

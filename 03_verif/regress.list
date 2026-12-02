@@ -1,0 +1,202 @@
+# <mode> <configuration> <test> <seed> [plusargs]
+ppi  def    base_test     1
+phy  def    base_test     1
+ppi  def    csr_test      1
+ppi  def    csr_test      2  +CLK_PROFILE=LITE50
+ppi  def    csr_test      3  +CLK_PROFILE=LITE200
+ppi  def    csr_test      4  +CLK_PROFILE=MIN
+ppi  next0  csr_test      1
+ppi  next1  csr_test      1
+phy  def    bringup_test  1
+phy  def    bringup_test  2  +LANES=1
+phy  def    bringup_test  3  +LANES=2
+phy  def    bringup_test  4  +LANES=1 +RATE=500
+phy  def    bringup_test  5  +LANES=2 +RATE=1000
+phy  def    bringup_test  6  +DT=RAW12 +FRAME_W=250 +STREAM_FORMAT=1
+ppi  def    bringup_test  1
+ppi  def    bringup_test  2  +LANES=1
+ppi  def    bringup_test  3  +LANES=2
+ppi  def    bringup_test  4  +RATE=500
+ppi  def    bringup_test  5  +RATE=1792 +CLK_PROFILE=MIN
+ppi  def    bringup_test  6  +STOP_NS=330000
+ppi  def    bringup_test  7  +DT=RAW12 +FRAME_W=250
+ppi  def    bringup_test  8  +DT=RAW12 +FRAME_W=250 +STREAM_FORMAT=1
+ppi  def    bringup_test  9  +FRAME_W=260
+ppi  def    irq_test      1
+ppi  def    irq_test      2  +LANES=1
+ppi  def    irq_test      3  +CLK_PROFILE=LITE50
+ppi  def    short_pkt_test 1
+ppi  def    short_pkt_test 2  +LANES=1
+ppi  def    capture_test  1
+ppi  def    reset_test    1
+ppi  def    reset_test    2  +LANES=1
+ppi  def    sot_err_test  1
+ppi  def    sot_err_test  2  +LANES=1
+ppi  def    ecc_test      1
+ppi  def    ecc_test      2  +LANES=1
+phy  def    ecc_test      1
+ppi  def    crc_wc_test   1
+ppi  def    crc_wc_test   2  +LANES=2
+phy  def    crc_wc_test   1
+ppi  def    dt_vc_test    1
+ppi  def    dt_vc_test    2  +LANES=1
+phy  def    dt_vc_test    1
+ppi  def    frame_sync_test 1
+ppi  def    frame_sync_test 2  +LANES=1
+phy  def    frame_sync_test 1
+ppi  def    fnum_test     1
+ppi  def    lane_cfg_test 1  +LANES=1
+ppi  def    lane_cfg_test 2  +LANES=2
+ppi  def    sot_err_test  3  +LANES=2
+ppi  def    capture_test  2  +LANES=1
+phy  def    capture_test  1
+ppi  def    drop_test     1
+ppi  def    drop_test     2  +LANES=1
+ppi  def    reset_test    3  +LANES=2
+ppi  def    clock_test    1
+ppi  def    clock_test    2  +CLK_PROFILE=MIN +RATE=1792
+ppi  def    clock_test    3  +CLK_PROFILE=MIN +RATE=1792 +LANES=1
+ppi  def    clock_test    4  +CLK_PROFILE=LITE50
+ppi  def    clock_test    5  +CLK_PROFILE=LITE200
+ppi  def    dma_test      1
+ppi  def    dma_test      2  +LANES=1
+ppi  def    dma_test      3  +FRAMES=12
+phy  def    dma_test      1
+ppi  mmsync dma_test      1
+ppi  mmsync dma_test      2  +LANES=1
+ppi  def    metadata_test 1
+ppi  def    metadata_test 2  +LANES=1
+phy  def    metadata_test 1
+ppi  next0  metadata_test 1
+ppi  next1  metadata_test 1
+ppi  def    dma_err_test  1
+ppi  def    dma_err_test  2  +LANES=1
+ppi  def    dma_stop_test 1
+ppi  def    dma_stop_test 2  +LANES=1
+ppi  def    dma_hdr_test  1
+ppi  def    dma_hdr_test  2  +LANES=1
+ppi  def    dma_hdr_test  3  +FRAME_W=2688 +FRAME_H=1520 +CAPTURES=2
+ppi  def    axi_err_test  1
+ppi  def    axi_err_test  2  +LANES=1
+ppi  mmsync axi_err_test  1
+ppi  def    format_test   1
+ppi  def    format_test   2  +LANES=1
+phy  def    format_test   1
+ppi  def    backpressure_test  1
+ppi  def    backpressure_test  2  +LANES=1
+ppi  def    backpressure_test  3  +AXIS_MHZ=100
+ppi  def    backpressure_test  4  +CLK_PROFILE=MIN
+ppi  def    stream_gate_test  1
+ppi  def    stream_gate_test  2  +LANES=1
+ppi  mmsync stream_gate_test  1
+ppi  def    fmtbridge_test  1
+ppi  def    fmtbridge_test  2  +LANES=1
+ppi  def    lane_test     1
+ppi  def    lane_test     2  +LANES=1
+ppi  def    lane_test     3  +LANES=2
+phy  def    lane_test     1  +LANES=2
+ppi  def    rate_test     1
+ppi  def    rate_test     2  +RATE=1792 +CLK_PROFILE=MIN +AXIS_MHZ=550
+phy  def    rate_test     1  +RATE=500
+phy  def    rate_test     2  +RATE=1000
+phy  def    rate_test     3
+ppi  def    long_frame_test  1
+phy  def    long_frame_test  1
+ppi  def    phy_reinit_test  1
+ppi  def    phy_reinit_test  2  +LANES=1
+phy  def    phy_reinit_test  1
+ppi  def    deskew_test   1
+ppi  def    deskew_test   2  +LANES=1
+ppi  def    deskew_test   3  +LANES=2
+ppi  def    ulps_test     1
+ppi  def    ulps_test     2  +LANES=1
+ppi  def    tpg_test      1
+ppi  def    tpg_test      2  +LANES=1
+ppi  def    tpg_test      3  +CLK_PROFILE=MIN
+ppi  def    src_switch_test  1
+ppi  def    src_switch_test  2  +LANES=1
+ppi  def    random_test   1
+ppi  def    random_test   2
+ppi  def    random_test   3
+ppi  def    random_test   4
+ppi  def    random_test   5
+ppi  def    random_test   6
+ppi  def    random_test   7
+ppi  def    random_test   8
+ppi  def    random_test   9   +LANES=1
+ppi  def    random_test   10  +LANES=1
+ppi  def    param_test    1
+ppi  def    param_test    2  +LANES=1
+ppi  next0  param_test    1
+ppi  next1  param_test    1
+ppi  mmsync param_test    1
+ppi  sync3  param_test    1
+ppi  sync3  param_test    2  +LANES=1
+ppi  sync3  bringup_test  1
+ppi  sync3  csr_test      1
+ppi  sync3  random_test   1
+ppi  sync3  random_test   2
+ppi  axi32  param_test    1
+ppi  axi32  param_test    2  +LANES=1
+ppi  axi32  bringup_test  1
+ppi  axi32  csr_test      1
+ppi  axi32  random_test   1
+ppi  axi32  random_test   2
+ppi  ecc0   param_test    1
+ppi  ecc0   param_test    2  +LANES=1
+ppi  ecc0   bringup_test  1
+ppi  ecc0   csr_test      1
+ppi  ecc0   random_test   1
+ppi  ecc0   random_test   2
+ppi  small  param_test    1
+ppi  small  param_test    2  +LANES=1
+ppi  small  bringup_test  1
+ppi  small  csr_test      1
+ppi  small  random_test   1
+ppi  small  random_test   2
+ppi  large  param_test    1
+ppi  large  param_test    2  +LANES=1
+ppi  large  bringup_test  1
+ppi  large  csr_test      1
+ppi  large  random_test   1
+ppi  large  random_test   2
+ppi  e_lanes3   elab  1
+ppi  e_sync1    elab  1
+ppi  e_sync4    elab  1
+ppi  e_afm0     elab  1
+ppi  e_afm8     elab  1
+ppi  e_afifo2   elab  1
+ppi  e_afifo24  elab  1
+ppi  e_spfifo3  elab  1
+ppi  e_ecc2     elab  1
+ppi  e_lb3000   elab  1
+ppi  e_lb65536  elab  1
+ppi  e_wm0      elab  1
+ppi  e_wm2048   elab  1
+ppi  e_sfifo1   elab  1
+ppi  e_dfifo2k  elab  1
+ppi  e_next3    elab  1
+ppi  e_ts0      elab  1
+ppi  e_mfifo3   elab  1
+ppi  e_tail8    elab  1
+ppi  e_axis2    elab  1
+ppi  e_axi128   elab  1
+ppi  e_addr48   elab  1
+ppi  e_id1      elab  1
+ppi  e_burst512 elab  1
+ppi  e_out6     elab  1
+ppi  e_rawfifo  elab  1
+ppi  e_mdfifo   elab  1
+ppi  e_cmd3     elab  1
+ppi  e_mmclk2   elab  1
+ppi  def    selfcheck_test 1  +FAULT=PPI_BYTE
+ppi  def    selfcheck_test 2  +FAULT=STREAM_PIX
+ppi  def    selfcheck_test 3  +FAULT=AXIS_VALID
+ppi  def    selfcheck_test 4  +FAULT=AXIL_RESP
+ppi  def    selfcheck_test 5  +FAULT=MEM_BYTE
+ppi  def    selfcheck_test 6  +FAULT=AXI_BURST
+ppi  def    selfcheck_test 7  +FAULT=REG_READ
+ppi  def    selfcheck_test 8  +FAULT=IRQ_EVENT
+ppi  def    selfcheck_test 9  +FAULT=FRAME_COUNT
+ppi  def    selfcheck_test 10 +FAULT=RST_WIDTH
+ppi  def    selfcheck_test 11 +FAULT=KNOWN_ANSWER

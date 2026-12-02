@@ -471,7 +471,7 @@ the frame:
 | 27 | Non-synthesisable types: `real`, `string`, `event`, classes, dynamic/associative arrays, queues | Static `logic` arrays |
 | 28 | Logic between the launch flop and a synchronizer, or between synchronizer stages | Section 4.7 |
 | 29 | Tab characters in RTL files | Spaces |
-| 30 | Lint pragmas in RTL files (for example `// verilator lint_off`) | Waiver file kept separately (Section 4.13) |
+| 30 | Lint pragmas in RTL files (for example a tool `lint_off` comment) | Waiver file kept separately (Section 4.13) |
 
 ## 5. Signal Name Mapping
 
