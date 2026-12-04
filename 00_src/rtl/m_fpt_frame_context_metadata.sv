@@ -1,7 +1,7 @@
 // Module      : m_fpt_frame_context_metadata
 // Block       : B09 - Frame Context & Metadata Capture
-// Spec        : FTEL_IP_MIPI_CSI-2_CONTROLLER_MAS_v1.4
-// Date        : 2026-11-06
+// Spec        : FTEL_IP_MIPI_CSI-2_CONTROLLER_MAS_v1.5
+// Date        : 2026-11-29
 // Description : Pairs channels into captures, tracks identity and geometry, writes metadata.
 `timescale 1ns/1ps
 `default_nettype none
@@ -536,7 +536,8 @@ module m_fpt_frame_context_metadata #(
   end
 
   // Identity of a capture holds until its slot is allocated again. A buffer claim names the most
-  // recently allocated slot.
+  // recently allocated slot. The FRAME_ID entries are cleared by resetn only, so a buffer owned by
+  // software keeps its frame_id across soft_reset.
   always_ff @(posedge i_sys_clk or negedge i_resetn) begin : p_ff_identity
     if (!i_resetn) begin
       reg_slot_frame_id  <= '0;
@@ -547,7 +548,6 @@ module m_fpt_frame_context_metadata #(
       reg_slot_frame_id  <= '0;
       reg_slot_timestamp <= '0;
       reg_slot_record_id <= '0;
-      reg_frame_id_buf   <= '0;
     end else begin
       if (w_alloc_en) begin
         reg_slot_frame_id[w_alloc_slot]  <= w_frame_id_nxt;

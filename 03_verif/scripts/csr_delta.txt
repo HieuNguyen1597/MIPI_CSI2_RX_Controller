@@ -1,0 +1,30 @@
+# Changes applied to FTEL_IP_MIPI_CSI2_RX_CONTROLLER_CSR_V1_5.xlsx by gen_ral.py.
+#
+# <kind> <register>[.<field>] <value> ; <source>
+#
+#   rename  REG.field  new_name   field renamed
+#   slot    REG        k          register built only when N_EXTRACT > k; reserved otherwise
+#   lane    REG.glob   k          fields matching glob read 0 when MAX_LANES <= k
+#   param   REG.field  expr       read-back of a parameter: lane_code(max_lanes) or
+#                                 max_outstanding
+#   const   REG.field  -          RO field that holds a constant
+#
+# The first section gives the registers and fields that the workbook describes only in text: they
+# exist or read 0 depending on N_EXTRACT and MAX_LANES. The second section describes values that
+# are fixed when the DUT is built.
+
+# Registers and fields that depend on N_EXTRACT and MAX_LANES
+slot    EMB_EXTRACT_CFG0        0            ; MAS v1.5 5, 6.16, 8
+slot    EMB_EXTRACT_CFG1        1            ; MAS v1.5 5, 6.16, 8
+slot    EMB_EXTRACT_VC0_VAL0    0            ; MAS v1.5 5, 6.16, 8
+slot    EMB_EXTRACT_VC0_VAL1    1            ; MAS v1.5 5, 6.16, 8
+slot    EMB_EXTRACT_VC1_VAL0    0            ; MAS v1.5 5, 6.16, 8
+slot    EMB_EXTRACT_VC1_VAL1    1            ; MAS v1.5 5, 6.16, 8
+lane    LANE_STATUS.lane1_*     1            ; MAS v1.5 6.16, 8
+lane    LANE_STATUS.lane2_*     2            ; MAS v1.5 6.16, 8
+lane    LANE_STATUS.lane3_*     3            ; MAS v1.5 6.16, 8
+
+# Values fixed when the DUT is built
+param   PROTOCOL_CONFIG.max_lanes   lane_code(max_lanes)  ; MAS v1.5 6.16, 8
+param   DMA_ATTR.max_outstanding    max_outstanding       ; MAS v1.5 6.16, 8
+const   IP_VERSION.ip_version       -                     ; MAS v1.5 6.16
