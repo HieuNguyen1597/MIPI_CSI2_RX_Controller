@@ -9,7 +9,13 @@
 //                 CORE_STATUS with src_switch_pending set and active_src clear until its Frame
 //                 End; the frame is received whole, and the generator frames follow.
 //               - Generator frame in flight: tpg_enable cleared after its Frame Start leaves
-//                 src_switch_pending and active_src set until the frame has ended.
+//                 src_switch_pending and active_src set until the frame has ended; set again
+//                 before that, it keeps the generator running.
+//               - tpg_enable cleared in the vertical blanking of the generator, with no frame in
+//                 flight: TPG Mux returns to the sensor, and the next sensor frames are received
+//                 whole.
+//               - tpg_enable set during a sensor frame and cleared again before its Frame End:
+//                 the sensor stays selected, the frame and the next ones are received whole.
 //               - soft_reset with the generator selected, during its vertical blanking: TPG Mux
 //                 returns to the sensor, then selects the generator again, whose next frames are
 //                 received whole.
@@ -61,7 +67,31 @@ class src_switch_test extends tpg_test;
     tpg_enable(1'b0);
     #(500.0);
     expect_reg(env.ral.core_status, 32'h60, "generator frame open, tpg_enable cleared", 32'h60);
+    tpg_enable(1'b1);
+    wait_frames(1);
+    expect_reg(env.ral.core_status, 32'h20, "tpg_enable set again during the frame", 32'h60);
     tpg_stop();
+    repeat (2) frame(frame_h);
+    expect_reg(env.ral.core_status, 32'h0, "after the sensor frames", 32'h60);
+
+    `uvm_info("SWITCH", "tpg_enable cleared in the generator blanking", UVM_LOW)
+    set_tpg(16, 8, 1'b0, 1'b1, 2'b00, 1'b0, 0, 4000);
+    tpg_enable(1'b1);
+    wait_tpg_fe();
+    #(500.0);
+    tpg_stop();
+    repeat (2) frame(frame_h);
+    expect_reg(env.ral.core_status, 32'h0, "after the sensor frames", 32'h60);
+
+    `uvm_info("SWITCH", "switch to the generator withdrawn during a sensor frame", UVM_LOW)
+    fnum++;
+    send(csi2_short_pkt(2'd0, CSI2_DT_FS, fnum));
+    send(line_pkt(2'd0));
+    tpg_enable(1'b1);
+    #(1000.0);
+    tpg_enable(1'b0);
+    repeat (frame_h - 1) send(line_pkt(2'd0));
+    send(csi2_short_pkt(2'd0, CSI2_DT_FE, fnum));
     repeat (2) frame(frame_h);
     expect_reg(env.ral.core_status, 32'h0, "after the sensor frames", 32'h60);
 

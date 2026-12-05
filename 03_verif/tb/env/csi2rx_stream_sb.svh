@@ -17,7 +17,8 @@
 //               first, and are not required at the end of the test.
 //               Errors: a line or an abort beat that is not expected, and an expected line or
 //               abort beat not received by the end of the test. wait_drained() lets a test wait
-//               until every expected line and abort beat has been received.
+//               until every expected line and abort beat has been received; discard_expected()
+//               drops the lines still expected, at a soft_reset while the ISP holds TREADY low.
 //               cg_out is sampled on each line and abort beat received.
 
 `uvm_analysis_imp_decl(_exp)
@@ -261,6 +262,12 @@ class csi2rx_stream_sb extends uvm_component;
     int unsigned n = 0;
     foreach (exp_q[i]) if (!may_skip(exp_q[i])) n++;
     return n;
+  endfunction
+
+  // soft_reset with no beat taken since the lines were sent: every line still expected is
+  // discarded with the stream FIFO.
+  function void discard_expected();
+    exp_q.delete();
   endfunction
 
   // Returns once no expected line is left, or after timeout_ns, and then idle_ns more so that a

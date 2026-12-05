@@ -4,7 +4,7 @@
 //               the PHY control inputs and checks the PPI, with the same sequence and pass criteria
 //               as phy_check_main.cpp: power-up, reset release, Stop State, continuous HS clock, HS
 //               bursts on the enabled data lanes, byte comparison per burst. Line timing follows
-//               D-PHY v1.1 Table 14.
+//               the global operation timing of D-PHY v1.1.
 // Run         : xrun_check.sh sv. Plusargs: +RATE=<Mb/s> +HSFREQ=<hex code> +LANES=<1|2|4>
 //               +BYTES=<n> +BURSTS=<n> +ENABLE_AFTER_RESET +CLOCK_LEAD_US=<us> +MAX_US=<us>
 //               +SEED=<n> +NO_SYSTEM_REGS (keep the PHY test registers at reset)

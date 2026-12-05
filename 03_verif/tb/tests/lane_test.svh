@@ -5,7 +5,9 @@
 //               RAW12 frames of 64, 66, 68 and 70 pixels (96, 99, 102 and 105), so that each
 //               Word Count modulo 4 ends a packet on each byte of the last word, and on each lane
 //               when the packet is split over the lanes. Then a staggered HDR capture with lines
-//               of 76 pixels. stream_sb compares every line; irq_checker the resolution flags.
+//               of 76 pixels. In PPI mode on two lanes or more, frames whose bursts end on lane
+//               1, then on lane 0, three byte clocks after the other lanes. stream_sb compares
+//               every line; irq_checker the resolution flags.
 
 class lane_test extends ctrl_base_test;
 
@@ -35,6 +37,14 @@ class lane_test extends ctrl_base_test;
     hdr_pkts(q, 1'b0);
     send_all(q);
     frame(frame_h);
+    if (!cfg.phy_mode && lanes > 1)
+      for (int x = 0; x < 2; x++) begin
+        `uvm_info("LANE", $sformatf("lane %0d ending 3 byte clocks after the others", x),
+                  UVM_LOW)
+        cfg.tx.trail_extra[x] = 3;
+        frame_of(CSI2_DT_RAW10, 76);
+        cfg.tx.trail_extra[x] = 0;
+      end
   endtask
 
   local task frame_of(logic [5:0] dt, int unsigned w);

@@ -8,7 +8,9 @@
 //               - lost Frame End: the next Frame Start closes the frame, which is still received;
 //               - staggered HDR captures: a whole one, one with the lead Frame Start lost (the lag
 //                 frame is an orphan and nothing is received), one with the lag Frame Start lost
-//                 (the capture ends at the next lead Frame Start with its lead frame only);
+//                 (the capture ends at the next lead Frame Start with its lead frame only), one
+//                 with the lag Frame End lost (the next lag Frame Start finds the frame open:
+//                 frame_sync_err_vc1);
 //               - a frame that never closes, ended by core_enable = 0 (capture dropped) and by
 //                 soft_reset (no capture ends, FRAME_COUNT cleared); frames are received again
 //                 after each.
@@ -80,6 +82,19 @@ class frame_sync_test extends ctrl_base_test;
     hdr_pkts(q, 1'b0);
     send_all(q);
     flags(F_RECV, F_SYNC0 | F_SYNC1 | F_RES, "captures after the lost lag Frame Start");
+
+    `uvm_info("FSYNC", "lag Frame End lost", UVM_LOW)
+    hdr_pkts(q, 1'b0);
+    void'(q.pop_back());
+    send_all(q);
+    hdr_pkts(q, 1'b0);
+    send_all(q);
+    flags(F_SYNC1, F_SYNC0, "lag Frame End lost");
+    hdr_pkts(q, 1'b0);
+    send_all(q);
+    hdr_pkts(q, 1'b0);
+    send_all(q);
+    flags(F_RECV, F_SYNC0 | F_SYNC1 | F_RES, "captures after the lost lag Frame End");
 
     `uvm_info("FSYNC", "frame that never closes, then core_enable = 0", UVM_LOW)
     frame(frame_h);

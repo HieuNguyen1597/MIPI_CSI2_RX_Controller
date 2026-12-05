@@ -11,8 +11,9 @@
 //                 frame_received; every line still on the stream); once released, the next
 //                 capture is written.
 //               - Line padding, max_burst_len 3, AWQOS 5 and AWPROT 010, buffer 0 based 0x100
-//                 bytes below a 4 KB boundary so that bursts split there, then dma_format RAW16:
-//                 each set after the stop sequence of MAS 9.3.
+//                 bytes below a 4 KB boundary so that bursts split there, then dma_format RAW16,
+//                 then buffer 0 at 0xFE00_0000 with AWQOS 10 and AWPROT 101, and back to the first
+//                 settings: each set after the stop sequence of MAS 9.3.
 //               Plusarg +FRAMES number of frames of the ping-pong part (default 6).
 
 class dma_test extends dma_base_test;
@@ -89,6 +90,22 @@ class dma_test extends dma_base_test;
       frame(frame_h);
       settle();
     end
+
+    `uvm_info("DMA", "buffer 0 at 0xFE00_0000, AWQOS 10 and AWPROT 101", UVM_LOW)
+    buf0_addr = 32'hFE00_0000;
+    qos       = 4'hA;
+    prot      = 3'b101;
+    reconfigure();
+    repeat (4) begin
+      frame(frame_h);
+      settle();
+    end
+    buf0_addr = 32'h1000_0000;
+    qos       = 4'h0;
+    prot      = 3'b000;
+    reconfigure();
+    frame(frame_h);
+    settle();
     finish();
     wr(env.ral.irq_status, 32'h00FF_FFFF);
   endtask

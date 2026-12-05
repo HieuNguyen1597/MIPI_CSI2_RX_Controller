@@ -12,7 +12,8 @@
 //                 rises; rxsynchs pulses act_to_sync cycles later and the first byte comes with
 //                 rxvalidhs sync_to_data cycles after that. The bytes are followed by trailing
 //                 bytes, the inverse of the last bit sent, until rxactivehs and rxvalidhs fall
-//                 together on all lanes; a lane with fewer bytes has more trailing bytes.
+//                 together on all lanes; a lane with fewer bytes has more trailing bytes. Lane x
+//                 has trail_extra[x] more trailing bytes than the others, ending that much later.
 //                 stopstate rises stop_rise_ns later. The item ends T_HS-EXIT after the time the
 //                 line would return to LP-11, then gap_ns.
 //               - SoT errors of the item: errsoths with rxsynchs, or for the whole burst;
@@ -174,7 +175,7 @@ class csi2_tx_ppi_driver extends uvm_driver #(csi2_tx_item);
     b.err_sync     = it.err_sync & lane_mask();
     b.err_sync_data = it.err_sync_data & b.err_sync;
     for (int x = 0; x < 4; x++) b.skew[x] = (x < cfg.lanes) ? it.skew[x] : 0;
-    b.t_end += max_skew(b) * t_byte;
+    b.t_end += (max_skew(b) + max_extra()) * t_byte;
     cfg.trailer_range(b.trail_lo, b.trail_hi);
     ap.write(b);
     hs_burst(b);
@@ -199,7 +200,7 @@ class csi2_tx_ppi_driver extends uvm_driver #(csi2_tx_item);
     cfg.trailer_range(lo, hi);
     i_data = cfg.act_to_sync + cfg.sync_to_data;
     n_edge = i_data + n_max + $urandom_range(hi, lo);
-    n_skew = max_skew(b);
+    n_skew = max_skew(b) + max_extra();
 
     // LP-01, LP-00, then HS from t_hs; the line returns to LP-11 at t_end.
     t_hs  = $realtime + cfg.t_lpx + cfg.t_hs_prepare + 5.0 * ui;
@@ -218,7 +219,7 @@ class csi2_tx_ppi_driver extends uvm_driver #(csi2_tx_item);
         // i is the sample of lane x; before its start the lane is idle.
         int i    = int'(j) - int'(b.skew[x]);
         int k    = i - int'(i_data);
-        bit on   = (i >= 0) && (i < int'(n_edge));
+        bit on   = (i >= 0) && (i < int'(n_edge + cfg.trail_extra[x]));
         bit sync = (i == int'(cfg.act_to_sync));
         bit dead = b.err_sync[x] && !b.err_sync_data[x];
         vif.rxactivehs[x]   = on;
@@ -240,6 +241,12 @@ class csi2_tx_ppi_driver extends uvm_driver #(csi2_tx_item);
   local function int unsigned max_skew(csi2_tx_burst b);
     int unsigned n = 0;
     foreach (b.skew[x]) if (b.skew[x] > n) n = b.skew[x];
+    return n;
+  endfunction
+
+  local function int unsigned max_extra();
+    int unsigned n = 0;
+    for (int x = 0; x < cfg.lanes; x++) if (cfg.trail_extra[x] > n) n = cfg.trail_extra[x];
     return n;
   endfunction
 

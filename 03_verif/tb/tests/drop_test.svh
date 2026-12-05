@@ -14,7 +14,9 @@
 //                 lag line; the lag frame still joins the dropped capture, and the next captures
 //                 pair as before;
 //               - core_enable cleared between two lines of a capture, and during a burst: the
-//                 capture is dropped, the packet cut by the flush is not read.
+//                 capture is dropped, the packet cut by the flush is not read;
+//               - core_enable cleared after a staggered HDR capture has ended, with no capture
+//                 open: nothing is dropped, and the next captures are received.
 //               Each case checks the counts of FRAME_COUNT and FRAME_DROP_COUNT; irq_checker
 //               checks every event and ERROR_CAPTURE against the control model.
 
@@ -106,6 +108,23 @@ class drop_test extends ctrl_base_test;
       frame(frame_h);
       frame(frame_h);
       flags(F_RECV, F_DROP, "frames after core_enable = 0 in a burst");
+    end
+
+    `uvm_info("DROP", "core_enable cleared with no capture open", UVM_LOW)
+    begin
+      uvm_reg_data_t f0, d0;
+      frame(frame_h);
+      hdr_pkts(q, 1'b0);
+      send_all(q);
+      #(3000.0);
+      read_counts(f0, d0);
+      core_enable(1'b0);
+      #(2000.0);
+      core_enable(1'b1);
+      hdr_pkts(q, 1'b0);
+      send_all(q);
+      flags(F_RECV, F_DROP, "core_enable cleared with no capture open");
+      expect_counts(f0, d0, 1, 0, "core_enable cleared with no capture open");
     end
   endtask
 

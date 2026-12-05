@@ -145,9 +145,13 @@ class csi2rx_ctrl_model extends uvm_subscriber #(csi2_tx_burst);
     option.per_instance = 1;
     cp_cause: coverpoint cov_cause iff (!cov_kind);
     cp_recovery: coverpoint cov_recov iff (!cov_kind);
+    // Out of ST_RUN both channels are discarded: a CRC error or a cut burst there is no drop
+    // cause, and Line Buffer takes no sensor line, so its full flag cannot rise.
     cx_cause_recovery: cross cp_cause, cp_recovery {
       ignore_bins core = binsof(cp_cause) intersect {CAUSE_CORE_ENABLE} &&
                          binsof(cp_recovery) intersect {1};
+      ignore_bins discarded = binsof(cp_cause) intersect {CAUSE_CRC, CAUSE_CUT, CAUSE_LINE_BUFFER}
+                              && binsof(cp_recovery) intersect {1};
     }
     cp_follow: coverpoint cov_follow iff (cov_kind);
     cp_dma_drop: coverpoint cov_ddrop iff (cov_kind);
@@ -391,10 +395,12 @@ class csi2rx_ctrl_model extends uvm_subscriber #(csi2_tx_burst);
     abort_t      = $realtime;
   endfunction
 
-  // Lanes skewed by up to 2 byte clocks are aligned. A lane skewed by SKEW_DEPTH -
-  // FIFO_AF_MARGIN + 4 byte clocks or more from the earliest lane synchronises after the lanes
-  // that did fill their FIFO to the threshold: abort_fifo_full, with those lanes synchronised.
-  // A skew between the two, or a packet too short to fill the FIFO, is not modelled.
+  // Lanes skewed by up to 2 byte clocks, or by up to SKEW_DEPTH - FIFO_AF_MARGIN - 3, are
+  // aligned: the last lane synchronises before the earliest lane fills its FIFO to the threshold.
+  // A lane skewed by SKEW_DEPTH - FIFO_AF_MARGIN + 4 byte clocks or more from the earliest lane
+  // synchronises after the lanes that did fill their FIFO to the threshold: abort_fifo_full,
+  // with those lanes synchronised. A skew between the two, or a packet too short to fill the
+  // FIFO, is not modelled.
   local function bit skew_abort(csi2_tx_burst b, int unsigned act);
     int unsigned usable = dut.skew_depth - dut.fifo_af_margin;
     int unsigned mn     = b.skew[0];
@@ -402,7 +408,7 @@ class csi2rx_ctrl_model extends uvm_subscriber #(csi2_tx_burst);
     logic [3:0]  far    = '0;
     for (int x = 1; x < int'(act); x++) if (b.skew[x] < mn) mn = b.skew[x];
     for (int x = 0; x < int'(act); x++) begin
-      if (b.skew[x] <= mn + 2) near[x] = 1'b1;
+      if (b.skew[x] <= mn + 2 || b.skew[x] + 3 <= mn + usable) near[x] = 1'b1;
       else if (b.skew[x] >= mn + usable + 4) far[x] = 1'b1;
       else `uvm_fatal("CTRL_MODEL", $sformatf("lane %0d skewed by %0d byte clocks: not modelled",
                                               x, b.skew[x] - mn))

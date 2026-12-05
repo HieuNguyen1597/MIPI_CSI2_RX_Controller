@@ -17,7 +17,7 @@ localparam logic [5:0] CSI2_DT_FE    = 6'h01;
 localparam logic [5:0] CSI2_DT_RAW10 = 6'h2B;
 localparam logic [5:0] CSI2_DT_RAW12 = 6'h2C;
 
-// ECC parity bits of each header bit D0..D23, CSI-2 9.5 Table 5.
+// ECC parity bits of each header bit D0..D23, CSI-2 9.5.
 localparam logic [5:0] CSI2_ECC_COL [24] = '{
   6'h07, 6'h0B, 6'h0D, 6'h0E, 6'h13, 6'h15, 6'h16, 6'h19, 6'h1A, 6'h1C, 6'h23, 6'h25,
   6'h26, 6'h29, 6'h2A, 6'h2C, 6'h31, 6'h32, 6'h34, 6'h38, 6'h1F, 6'h2F, 6'h37, 6'h3B

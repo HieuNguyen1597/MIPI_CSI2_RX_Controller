@@ -23,15 +23,21 @@
 //                 again, stop_state flag; the datapath keeps its counters;
 //               - full_reset: phy_core_rst pulse, every register back to its reset value, the
 //                 frame_id counter restarted (the first ERROR_CAPTURE names frame_id 1);
-//               - resetn during a burst.
-//               After each of the last three the bring-up is run again and frames are received.
+//               - resetn during a burst and with the link idle;
+//               - full_reset and dphy_rst_req during a burst.
+//               After each of the last six the bring-up is run again or the link restarted, and
+//               frames are received.
 //               Then with the DMA path enabled and its buffers served:
 //               - soft_reset while a buffer is written and the other is owned by software: the
 //                 buffer written returns to HW_OWNED with no buf_done_err, the other stays
 //                 SW_OWNED_VALID, FRAME_ID keeps both entries, and the buffer is served after
 //                 the reset; the next captures are written;
+//               - soft_reset with both buffers free, then soft_reset again while buffer 0, the
+//                 first claimed after it, is written: every buffer HW_OWNED;
 //               - resetn while a buffer is written: every buffer HW_OWNED and FRAME_ID 0, then
-//                 the bring-up again.
+//                 the bring-up again;
+//               - full_reset while a buffer is written, then the bring-up again; dphy_rst_req
+//                 while a buffer is written, the capture then completed and served.
 
 class reset_test extends ctrl_base_test;
 
@@ -84,8 +90,14 @@ class reset_test extends ctrl_base_test;
     dphy_reset();
     full_reset();
     resetn_burst();
+    resetn_idle();
+    full_reset_burst();
+    dphy_reset_burst();
     dma_soft_reset();
+    dma_soft_reset0();
     dma_resetn();
+    dma_full_reset();
+    dma_dphy_reset();
   endtask
 
   // ------------------------------------------------------------------------------------------
@@ -250,6 +262,59 @@ class reset_test extends ctrl_base_test;
     frames_after("resetn");
   endtask
 
+  local task resetn_idle();
+    clk_rst_op_seq seq = clk_rst_op_seq::type_id::create("core_rst");
+    `uvm_info("RESET", "resetn with the link idle", UVM_LOW)
+    clock(1'b0);
+    seq.target = CLK_RST_CORE;
+    seq.op     = CLK_RST_ASSERT;
+    seq.start(env.clk_rst.sqr);
+    #(10_000.0);
+    seq.op = CLK_RST_RELEASE;
+    seq.start(env.clk_rst.sqr);
+    wait_reset_done("after resetn with the link idle");
+    expect_cleared("after resetn with the link idle", 32'h0);
+    bring_up('0, 1'b0);
+    frames_after("resetn with the link idle");
+  endtask
+
+  // The PPI driver does not cut a burst at phy_core_rst as the PHY does: the burst is short
+  // enough to end while the core is held in reset, which starts 100 ns after rxactivehs rises.
+  local task full_reset_burst();
+    `uvm_info("RESET", "full_reset during a burst", UVM_LOW)
+    fork
+      send(null_pkt(64 * lanes));
+      begin
+        wait (ppi_vif.rxactivehs[0] === 1'b1);
+        #(100.0);
+        wr(env.ral.core_config, 32'h4);
+      end
+    join
+    clock(1'b0);
+    wait_reset_done("after full_reset during a burst");
+    expect_cleared("after full_reset during a burst", 32'h0);
+    bring_up('0, 1'b0);
+    frames_after("full_reset during a burst");
+  endtask
+
+  // PHY reset only: the datapath keeps running, and frames follow once Stop State is back.
+  local task dphy_reset_burst();
+    `uvm_info("RESET", "dphy_rst_req during a burst", UVM_LOW)
+    fork
+      send(null_pkt(1024 * lanes));
+      begin
+        #(1500.0);
+        wr(env.ral.phy_config, env.ral.phy_config.get_mirrored_value() |
+           (uvm_reg_data_t'(1) << env.ral.phy_config.dphy_rst_req.get_lsb_pos()));
+      end
+    join
+    clock(1'b0);
+    wait_stop("after dphy_rst_req during a burst");
+    clock(1'b1);
+    wr(env.ral.irq_status, 32'h00FF_FFFF);
+    frames_after("dphy_rst_req during a burst");
+  endtask
+
   // ------------------------------------------------------------------------------------------
   // Resets during DMA writes
   // ------------------------------------------------------------------------------------------
@@ -334,6 +399,31 @@ class reset_test extends ctrl_base_test;
     wr(env.ral.irq_status, 32'h00FF_FFFF);
   endtask
 
+  // After a soft_reset with both buffers free, buffer 0 is claimed first: it is the one written
+  // at the second soft_reset, and returns to HW_OWNED.
+  local task dma_soft_reset0();
+    csi2rx_dma_vseq svc;
+    `uvm_info("RESET", "soft_reset while buffer 0 is written", UVM_LOW)
+    soft_reset_pulse();
+    dma_setup(svc);
+    frame_head();
+    #(3000.0);
+    if (env.dma.st[0] != DMA_ST_WRITE) fail("buffer 0 not written after soft_reset");
+    soft_reset_pulse();
+    repeat (frame_h - 2) send(line_pkt(2'd0));
+    send(csi2_short_pkt(2'd0, CSI2_DT_FE, fnum));
+    #(env.dma.drain_ns);
+    expect_reg(env.ral.buffer_ownership, 32'h0, "after soft_reset while buffer 0 is written");
+    frame(frame_h);
+    wait_served(svc);
+    env.ral.dma_control.dma_start.set(0);
+    wr(env.ral.dma_control, env.ral.dma_control.get());
+    frame(frame_h);
+    wait_served(svc);
+    dma_stop(svc);
+    wr(env.ral.irq_status, 32'h00FF_FFFF);
+  endtask
+
   local task dma_resetn();
     csi2rx_dma_vseq svc;
     clk_rst_op_seq  seq = clk_rst_op_seq::type_id::create("core_rst");
@@ -362,6 +452,50 @@ class reset_test extends ctrl_base_test;
     expect_reg(env.ral.frame_id, 32'h0, "after resetn");
     bring_up('0, 1'b0);
     frames_after("resetn during DMA writes");
+  endtask
+
+  local task dma_full_reset();
+    csi2rx_dma_vseq svc;
+    `uvm_info("RESET", "full_reset during DMA writes", UVM_LOW)
+    dma_setup(svc);
+    frame(frame_h);
+    wait_served(svc);
+    svc.stop();
+    wait (!svc.is_running());
+    frame_head();
+    #(3000.0);
+    if (env.dma.st[0] != DMA_ST_WRITE && env.dma.st[1] != DMA_ST_WRITE)
+      fail("no buffer written before full_reset");
+    wr(env.ral.core_config, 32'h4);
+    clock(1'b0);
+    wait_reset_done("after full_reset during DMA writes");
+    expect_reg(env.ral.buffer_ownership, 32'h0, "after full_reset during DMA writes");
+    bring_up('0, 1'b0);
+    frames_after("full_reset during DMA writes");
+  endtask
+
+  local task dma_dphy_reset();
+    csi2rx_dma_vseq svc;
+    `uvm_info("RESET", "dphy_rst_req during DMA writes", UVM_LOW)
+    dma_setup(svc);
+    frame(frame_h);
+    wait_served(svc);
+    frame_head();
+    #(3000.0);
+    if (env.dma.st[0] != DMA_ST_WRITE && env.dma.st[1] != DMA_ST_WRITE)
+      fail("no buffer written before dphy_rst_req");
+    wr(env.ral.phy_config, env.ral.phy_config.get_mirrored_value() |
+       (uvm_reg_data_t'(1) << env.ral.phy_config.dphy_rst_req.get_lsb_pos()));
+    clock(1'b0);
+    wait_stop("after dphy_rst_req during DMA writes");
+    clock(1'b1);
+    repeat (frame_h - 2) send(line_pkt(2'd0));
+    send(csi2_short_pkt(2'd0, CSI2_DT_FE, fnum));
+    wait_served(svc);
+    frame(frame_h);
+    wait_served(svc);
+    dma_stop(svc);
+    wr(env.ral.irq_status, 32'h00FF_FFFF);
   endtask
 
   // Stop State on the clock lane and on the lanes in use.

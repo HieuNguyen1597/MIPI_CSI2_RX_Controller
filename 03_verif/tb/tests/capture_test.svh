@@ -13,7 +13,8 @@
 //                 frames the timestamp is above that of B.
 //               Frame context, each capture checked with frame_received and FRAME_COUNT:
 //               - VCn_IMAGE_INFO1/2 after RAW10 and RAW12 frames; resolution_mismatch with
-//                 width_mismatch for a short line and height_mismatch for a missing line;
+//                 width_mismatch for a short line and height_mismatch for a missing line and for
+//                 a frame of one line;
 //               - staggered HDR with VC0 as lead channel: one capture per pair, both channels
 //                 published;
 //               - two captures open at once, and a third lead Frame Start that finds no free slot
@@ -123,6 +124,10 @@ class capture_test extends ctrl_base_test;
     send_all(q);
     flags(F_RES | F_RECV, F_ERR, "frame one line short");
     info(1'b0, frame_h - 1, wc10, CSI2_DT_RAW10, 2'b10, "after a frame one line short");
+    frame_pkts(q, 2'd0, 1);
+    send_all(q);
+    flags(F_RES | F_RECV, F_ERR, "frame of one line");
+    info(1'b0, 1, wc10, CSI2_DT_RAW10, 2'b10, "after a frame of one line");
   endtask
 
   local task info(bit vc, int unsigned lines, int unsigned bytes, logic [5:0] dt,

@@ -7,6 +7,7 @@
 //               line_buffer_full. Cases:
 //               - RAW10 and RAW12, vertical and horizontal bars, the four CFA orders, one and two
 //                 channels, widths that are not a multiple of 4 or 8, the minimum size 8 x 8;
+//               - horizontal blanking of 40 and of 300 line cycles;
 //               - blanking: with tpg_vblank of at least the frame height, so that Line Buffer is
 //                 empty at the frame boundary, the frame period is (lines + tpg_vblank) x
 //                 ((width >> 2) + tpg_hblank) + 2 sys_clk cycles, lines being 2 x tpg_height with
@@ -50,6 +51,8 @@ class tpg_test extends ctrl_base_test;
     stream_format(1'b0);
     run_case("minimum size", 11, 8, 1'b0, 1'b1, 2'b01, 1'b0, 0, 0, 2);
     run_case("width of 100 pixels", 100, 8, 1'b0, 1'b0, 2'b10, 1'b0, 1, 8, 2);
+    run_case("hblank of 40", 32, 8, 1'b0, 1'b1, 2'b00, 1'b0, 40, 8, 2);
+    run_case("hblank of 300", 16, 8, 1'b1, 1'b0, 2'b11, 1'b0, 300, 0, 2);
 
     `uvm_info("TPG", "width below 8, then corrected", UVM_LOW)
     begin
@@ -140,6 +143,12 @@ class tpg_test extends ctrl_base_test;
   protected task tpg_enable(bit on);
     env.ral.tpg_control.tpg_enable.set(on);
     wr(env.ral.tpg_control, env.ral.tpg_control.get());
+  endtask
+
+  // Waits for the end of a frame of the generator on VC0.
+  protected task wait_tpg_fe();
+    @(posedge tap_vif.clk iff (tap_vif.active_sel === 1'b1 && tap_vif.tpg_fvc === 2'd0 &&
+                               tap_vif.tpg_fe === 1'b1));
   endtask
 
   // Waits for n more frames of the generator on VC0.

@@ -7,10 +7,12 @@
 //                 LANE_ALIGN_STATUS.deskew_burst_seen is set; no lane abort, no SoT error.
 //               - Periodic deskew bursts of 128 byte clocks between the lines of a frame: the
 //                 frame is received whole.
-//               - With 2 lanes or more: frames with the lanes skewed by up to 2 byte clocks are
-//                 received whole; a line outside a frame with a lane skewed by more than
-//                 SKEW_DEPTH - FIFO_AF_MARGIN byte clocks is discarded with abort_fifo_full and
-//                 lane_align_abort, and the next frame is received whole.
+//               - With 2 lanes or more: frames with the lanes skewed by up to 2 byte clocks, and
+//                 a frame with the last lane skewed by SKEW_DEPTH - FIFO_AF_MARGIN - 3 byte
+//                 clocks when that is above 2, are received whole; a line outside a frame with a
+//                 lane skewed by more than SKEW_DEPTH - FIFO_AF_MARGIN byte clocks is discarded
+//                 with abort_fifo_full and lane_align_abort, and the next frame is received
+//                 whole.
 //               - soft_reset clears deskew_burst_seen.
 //               reg_sb compares LANE_ALIGN_STATUS with the model after each burst; ppi_checker
 //               checks rxskewcalhs only in the deskew bursts.
@@ -82,6 +84,19 @@ class deskew_test extends ctrl_base_test;
     end
     frame(frame_h);
     flags('0, F_LANE | F_ABORT, "lanes skewed by up to 2 byte clocks");
+
+    // The largest skew that the PHY Delay FIFO absorbs with a margin for the synchronisation.
+    if (usable >= 6) begin
+      sk = '{default: 0};
+      sk[lanes - 1] = usable - 3;
+      `uvm_info("DESKEW", $sformatf("frame with skew %p", sk), UVM_LOW)
+      fnum++;
+      send_skew(csi2_short_pkt(2'd0, CSI2_DT_FS, fnum), sk);
+      repeat (frame_h) send_skew(line_pkt(2'd0), sk);
+      send_skew(csi2_short_pkt(2'd0, CSI2_DT_FE, fnum), sk);
+      frame(frame_h);
+      flags('0, F_LANE | F_ABORT, "last lane skewed within the PHY Delay FIFO");
+    end
 
     // Lane 0 on time, each other lane on time or late by usable + 4 to usable + 12, at least one
     // late.

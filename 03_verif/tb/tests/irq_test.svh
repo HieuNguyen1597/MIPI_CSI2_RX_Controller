@@ -17,17 +17,18 @@
 //                 not recorded; frames are received again after the reset.
 //               Cases: frames, header with one bit error, header with two, CRC error, burst cut
 //               in a packet, unsupported Data Type, Frame End with no frame open on both
-//               channels, a frame with a CRC error, SoT error, SoT sync error, frame number
-//               jump, frame one line short, line ending inside a pixel unit, short packet FIFO
-//               overflow, clock lane Stop State.
+//               channels, a frame with a CRC error, a staggered HDR capture with a CRC error in
+//               the VC1 frame, SoT error, SoT sync error, frame number jump, frame one line
+//               short, line ending inside a pixel unit, short packet FIFO overflow, clock lane
+//               Stop State.
 
 class irq_test extends ctrl_base_test;
 
   `uvm_component_utils(irq_test)
 
   typedef enum int unsigned {
-    C_FRAMES, C_ECC1, C_ECC2, C_CRC, C_WC, C_UNSUP, C_FSYNC, C_FLEVEL, C_SOT, C_SOTSYNC, C_FNUM,
-    C_RES, C_WCALIGN, C_GSP, C_STOP, C_N
+    C_FRAMES, C_ECC1, C_ECC2, C_CRC, C_WC, C_UNSUP, C_FSYNC, C_FLEVEL, C_FLEVEL1, C_SOT,
+    C_SOTSYNC, C_FNUM, C_RES, C_WCALIGN, C_GSP, C_STOP, C_N
   } case_e;
 
   csi2rx_isr_vseq isr;
@@ -122,6 +123,18 @@ class irq_test extends ctrl_base_test;
       C_FLEVEL: begin
         frame(frame_h, 1);
         req[0] = 1'b1;
+        req[4] = 1'b1;
+      end
+      C_FLEVEL1: begin
+        csi2_pkt q [$];
+        hdr_pkts(q, 1'b0);
+        foreach (q[i])
+          if (q[i].vc == 2'd1 && !q[i].is_short()) begin
+            q[i].crc_xor = 16'h0001;
+            break;
+          end
+        send_all(q);
+        req[2] = 1'b1;
         req[4] = 1'b1;
       end
       C_SOT: begin

@@ -35,8 +35,11 @@ class ctrl_base_test extends base_test;
     `uvm_info(get_type_name(), $sformatf("%0d test checks failed", n_fail), UVM_LOW)
   endfunction
 
-  // Bring-up with the interrupt enables of irq_mask, the stream path on when axis_on is set.
+  // Bring-up with the interrupt enables of irq_mask, or of +IRQ_ENABLE=<hex> when given, the
+  // stream path on when axis_on is set.
   protected task bring_up(logic [23:0] irq_mask, bit axis_on);
+    logic [31:0] en;
+    if ($value$plusargs("IRQ_ENABLE=%h", en)) irq_mask = en[23:0];
     vseq                 = csi2rx_bringup_vseq::type_id::create("bringup");
     vseq.env             = env;
     vseq.lanes           = lanes;

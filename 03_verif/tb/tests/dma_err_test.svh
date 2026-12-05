@@ -1,14 +1,15 @@
 // File        : dma_err_test.svh
-// Description : Abort cases of the DMA path (MAS 9.3 Table 9-3), in PPI mode on +LANES lanes,
+// Description : Abort cases of the DMA path (MAS 9.3), in PPI mode on +LANES lanes,
 //               RAW10 frames of 64 x 4 on VC0, metadata capture enabled, stream path disabled.
 //               Each case runs with err_frame_policy 1, then 0; the DMA model predicts the
 //               aborted buffer, released as SW_OWNED_ERROR with buf_done_err for policy 1 and
 //               returned to free without notice for 0, and mem_sb checks the lines up to
 //               bufN_last_valid_line:
-//               - a line longer than bytes_per_line, a line past the RAW region and embedded
-//                 payload past the metadata area: buffer_overflow and BUFFER_STATUS.dma_overflow;
+//               - a line longer than bytes_per_line, a line past the RAW region, embedded
+//                 payload past the metadata area and a record longer than the metadata area:
+//                 buffer_overflow and BUFFER_STATUS.dma_overflow;
 //               - DMA_CONTROL.dma_abort set during a frame, and frames while it stays set (no
-//                 claim, no drop);
+//                 claim, no drop); dma_abort set while an embedded line is written;
 //               - dma_enable cleared during a frame;
 //               - a capture dropped by Control FSM: uncorrectable header, CRC error and a packet
 //                 cut short (Word Count) during a frame;
@@ -32,8 +33,9 @@ class dma_err_test extends dma_base_test;
 
   function new(string name, uvm_component parent);
     super.new(name, parent);
-    meta_en = 1'b1;
-    axis_on = 1'b0;
+    meta_en   = 1'b1;
+    axis_on   = 1'b0;
+    slow_loss = 1'b0;
   endfunction
 
   virtual task test_body();
@@ -59,9 +61,15 @@ class dma_err_test extends dma_base_test;
       mark();
       emb_frame(frame_h, 1, 32);
       case_end("embedded payload past the metadata area");
+      meta_size = 32'h0000_0010;
+      reconfigure();
+      mark();
+      frame(frame_h);
+      case_end("record past the metadata area");
       meta_size = 32'h0000_0200;
       reconfigure();
       dma_abort_case();
+      abort_emb_case();
       enable_case();
       drop_case("uncorrectable header", 0);
       drop_case("CRC error", 1);
@@ -111,6 +119,30 @@ class dma_err_test extends dma_base_test;
     settle();
     #(env.dma.drain_ns + 1000.0);
     case_end("dma_abort");
+  endtask
+
+  // dma_abort set while an embedded line of 256 bytes is written to the metadata area.
+  local task abort_emb_case();
+    csi2_pkt q [$];
+    mark();
+    frame(frame_h);
+    frame_pkts(q, 2'd0, frame_h);
+    q.insert(1, csi2_long_pkt(2'd0, meta_dt, rand_bytes(256)));
+    send(q.pop_front());
+    fork
+      send(q.pop_front());
+      begin
+        #(800.0);
+        env.ral.dma_control.dma_abort.set(1);
+        wr(env.ral.dma_control, env.ral.dma_control.get());
+      end
+    join
+    send_all(q);
+    env.ral.dma_control.dma_abort.set(0);
+    wr(env.ral.dma_control, env.ral.dma_control.get());
+    settle();
+    #(env.dma.drain_ns + 1000.0);
+    case_end("dma_abort during an embedded line");
   endtask
 
   local task enable_case();

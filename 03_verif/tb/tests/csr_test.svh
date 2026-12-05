@@ -130,11 +130,14 @@ class csr_test extends base_test;
     check_all("after full_reset");
   endtask
 
+  // The first reserved offset is written with no byte strobe, the others with random strobes.
   local task reserved_offsets();
+    bit first = 1'b1;
     foreach (regs[w]) begin
       logic [31:0] d;
       if (regs[w] != null) continue;
-      wr(12'(w * 4), '1, 4'($urandom_range(1, 15)));
+      wr(12'(w * 4), '1, first ? 4'h0 : 4'($urandom_range(1, 15)));
+      first = 1'b0;
       rd(12'(w * 4), d);
       expect_value(w, d, 32'h0, "reserved offset");
     end

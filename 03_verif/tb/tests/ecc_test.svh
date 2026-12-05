@@ -10,9 +10,10 @@
 //                 frames are received, PACKET_COUNT advances once per line;
 //               - VC2 and VC3 packets with one-bit errors are counted, and their long packets
 //                 advance PACKET_COUNT;
-//               - two-bit errors: the short packet is not stored, a line drops its capture, a
-//                 Frame Start is lost so that the lines and the Frame End after it give
-//                 frame_sync_err; frames are received again afterwards.
+//               - two-bit errors: the short packet is not stored, a line drops its capture (in
+//                 PPI mode also a line whose burst ends with its header), a Frame Start is lost
+//                 so that the lines and the Frame End after it give frame_sync_err; frames are
+//                 received again afterwards.
 //               irq_checker compares every flag, counter step and ERROR_CAPTURE with the control
 //               model, and reg_sb every register read.
 
@@ -109,6 +110,20 @@ class ecc_test extends ctrl_base_test;
       send_all(q);
       frame(frame_h);
       flags(F_ECC2 | 24'h00_4000, F_ECC1 | 24'h00_0001, "two-bit error in a line");
+    end
+
+    // The burst ends with the header word, before the header is resolved.
+    if (!cfg.phy_mode) begin
+      csi2_pkt q [$];
+      `uvm_info("ECC", "two-bit error in a line cut after its header", UVM_LOW)
+      frame_pkts(q, 2'd0);
+      q[2].hdr_flip = 32'h0000_0003;
+      q[2].trunc    = q[2].get_bytes().size() - 4;
+      trailer(0);
+      send_all(q);
+      trailer(-1);
+      frame(frame_h);
+      flags(F_ECC2 | 24'h00_4000, F_ECC1 | 24'h00_0001, "two-bit error in a line cut short");
     end
 
     `uvm_info("ECC", "two-bit error in a Frame Start", UVM_LOW)

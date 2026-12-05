@@ -98,7 +98,7 @@ class csi2rx_irq_checker extends uvm_component;
     cp_clear: coverpoint cov_kept iff (kind == 0) { bins cleared = {0}; bins set_again = {1}; }
     cp_sat:   coverpoint cov_sat iff (kind == 1) { bins c[] = {4, 5, 6, 14, 19}; }
     cp_ecap:  coverpoint cov_vc iff (kind == 2) { bins vc0 = {0}; bins vc1 = {1}; bins none = {3}; }
-    cp_gated: coverpoint cov_gated iff (kind == 3) { bins b[] = {[0:CSI2RX_EV_PACKET]}; }
+    cp_gated: coverpoint cov_gated iff (kind == 3) { bins blocked = {[0:CSI2RX_EV_PACKET]}; }
   endgroup
 
   function new(string name, uvm_component parent);

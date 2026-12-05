@@ -10,7 +10,12 @@
 //               - emb_frame(): a frame with embedded lines after its Frame Start;
 //               - frame_head(), frame_tail(): a frame in two parts, around an event.
 //               The buffers are 64 KB apart by default, with RAW regions of DMA_BUFFER_SIZE
-//               bytes and metadata areas of META_AREA_SIZE bytes (MAS Table 6-74).
+//               bytes and metadata areas of META_AREA_SIZE bytes (MAS 6.15.3).
+//               Plusargs: +MAX_BURST DMA_ATTR.max_burst_len (default 255); +AW_WAIT=<n> AWREADY
+//               held low 0 to n cycles; +B_WAIT=<n> BVALID n to n + 8 cycles after the
+//               last beat (defaults of axi4_cfg otherwise). With either of the last two, the DMA
+//               model allows 100 us for a buffer to complete, and embedded payload lost
+//               upstream unless the test clears slow_loss.
 
 class dma_base_test extends ctrl_base_test;
 
@@ -32,10 +37,27 @@ class dma_base_test extends ctrl_base_test;
   logic [5:0]     meta_dt    = 6'h12;
   logic [31:0]    record_id  = 32'h5EC0_0001;
   bit             axis_on    = 1'b1;
+  bit             slow_mem;
+  bit             slow_loss  = 1'b1;     // allow the loss of embedded payload with slow_mem
 
   function new(string name, uvm_component parent);
     super.new(name, parent);
     dma_on = 1'b1;
+  endfunction
+
+  function void build_phase(uvm_phase phase);
+    int unsigned n;
+    super.build_phase(phase);
+    void'($value$plusargs("MAX_BURST=%d", max_burst));
+    if ($value$plusargs("AW_WAIT=%d", n)) begin
+      cfg.mem.aw_wait_max = n;
+      slow_mem            = 1'b1;
+    end
+    if ($value$plusargs("B_WAIT=%d", n)) begin
+      cfg.mem.b_wait_min = n;
+      cfg.mem.b_wait_max = n + 8;
+      slow_mem           = 1'b1;
+    end
   endfunction
 
   protected function int unsigned line_bytes();
@@ -60,6 +82,12 @@ class dma_base_test extends ctrl_base_test;
   endfunction
 
   protected task bring_up_dma(logic [23:0] irq_mask = '1);
+    // A slow memory backs the metadata path up: embedded payload may be lost upstream, and
+    // buffers take longer to complete.
+    if (slow_mem) begin
+      env.dma.loss_may = slow_loss;
+      env.dma.done_ns  = 100_000.0;
+    end
     bring_up(irq_mask, axis_on);
     svc     = csi2rx_dma_vseq::type_id::create("dma_service");
     svc.env = env;
@@ -71,6 +99,7 @@ class dma_base_test extends ctrl_base_test;
 
   protected task settle(realtime timeout_ns = 200_000.0);
     realtime t0 = $realtime;
+    if (slow_mem) timeout_ns *= 5.0;
     while ($realtime - t0 < timeout_ns) begin
       if (!sw_owned()) begin
         #(3000.0);

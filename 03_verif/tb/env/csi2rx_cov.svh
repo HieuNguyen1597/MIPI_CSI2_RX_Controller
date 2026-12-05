@@ -9,10 +9,12 @@
 //                 lane abort (LANE_ALIGN_STATUS bits 5:3) as the control model records it;
 //               - cg_pkt: Data Type x Virtual Channel, header errors, CRC errors and word count
 //                 cases of each packet sent; Frame Start lost and Frame End lost per channel;
-//               - cg_capture: at the end of each capture, linear or staggered HDR x
-//                 vc_exposure_map, how it ended, metadata capture, frame number check; each
-//                 EMB_EXTRACT_CFG write, slot x length;
+//               - cg_capture: at the end of each capture, linear (one channel) or staggered HDR
+//                 (both channels) x vc_exposure_map, how it ended, metadata capture, frame
+//                 number check; each EMB_EXTRACT_CFG write, slot x length;
 //               - cg_reset: reset type x state at the reset (idle, burst on the link, DMA busy);
+//                 for a register write, the state from its acceptance on, since the reset can
+//                 take effect before the write response;
 //               - cg_clk: clock profile x ASYNC_MM_CLK and the parameter set, once per run;
 //                 soft_reset or core_enable cleared during a burst, which flushes the FIFO
 //                 between Lane Management and Packet Analyzer;
@@ -52,6 +54,8 @@ class csi2rx_cov extends uvm_component;
   local int unsigned cv_end;           // 0 received, 1 dropped, 2 dropped on the DMA path only
   local int unsigned cv_slot, cv_len;
   local int unsigned cv_rst, cv_state;
+  local realtime     busy_t  = -1.0;   // last sys_clk edge with dma_busy, or with a burst
+  local realtime     burst_t = -1.0;
   local int unsigned cv_profile, cv_flush;
   local int unsigned cv_sync_st, cv_axi_w, cv_ecc_lat, cv_n_ext, cv_depth;
   local bit          cv_mm_async;
@@ -64,7 +68,7 @@ class csi2rx_cov extends uvm_component;
   // Tracking.
   local bit          sensor_open [2];
   local bit          tpg_open;
-  local bit          vc1_seen;         // Frame Start on VC1 since the last capture end
+  local bit          vc_seen [2];      // Frame Start on VC0, VC1 since the last capture end
   local bit          fn_err_seen;
   local bit          skip_received;
   local bit          soft_q;
@@ -103,7 +107,6 @@ class csi2rx_cov extends uvm_component;
     x_lane_sot: cross cp_lane, cp_sot;
     cp_abort: coverpoint cv_abort iff (kind == 4) {
       bins sync = {3'b001}; bins fifo_full = {3'b010}; bins unarmed = {3'b100};
-      bins either = {8};
     }
   endgroup
 
@@ -254,6 +257,8 @@ class csi2rx_cov extends uvm_component;
   local task watch_taps();
     forever begin
       @(posedge tap.clk);
+      if (tap.dma_busy === 1'b1) busy_t = $realtime;
+      if (ctrl.in_burst()) burst_t = $realtime;
       if (tap.sys_resetn !== 1'b1) begin
         tpg_open = 1'b0;
         continue;
@@ -274,14 +279,16 @@ class csi2rx_cov extends uvm_component;
     end
   endtask
 
-  // A new lane abort of the control model.
+  // A new lane abort of the control model. An abort whose cause the model leaves open (either
+  // FIFO full or unarmed) is not sampled.
   local task watch_aborts();
     realtime t_q;
     forever begin
       @(posedge tap.clk);
       if (ctrl.abort_seen && ctrl.abort_t != t_q) begin
-        t_q      = ctrl.abort_t;
-        cv_abort = ctrl.abort_either ? 8 : int'(ctrl.abort_cause);
+        t_q = ctrl.abort_t;
+        if (ctrl.abort_either) continue;
+        cv_abort = int'(ctrl.abort_cause);
         cg_lane.sample(4);
       end
     end
@@ -324,7 +331,7 @@ class csi2rx_cov extends uvm_component;
         cg_pkt.sample(1);
       end
       sensor_open[p.vc[0]] = 1'b1;
-      if (p.vc == 2'd1) vc1_seen = 1'b1;
+      vc_seen[p.vc[0]] = 1'b1;
     end
     else if (p.dt == CSI2_DT_FE) begin
       if (!sensor_open[p.vc[0]]) begin
@@ -347,13 +354,13 @@ class csi2rx_cov extends uvm_component;
     if (rg == null) return;
     if (rg == ral.core_config) begin
       if (t.data[2]) begin
-        reset_at(1);
+        reset_at(1, t.t_req);
         soft_q   = 1'b0;
         enable_q = 1'b1;
         return;
       end
       if (t.data[1] && !soft_q) begin
-        reset_at(2);
+        reset_at(2, t.t_req);
         if (ctrl.in_burst()) flush_at(0);
       end
       else if (!t.data[1] && !t.data[0] && enable_q && ctrl.in_burst()) flush_at(1);
@@ -363,7 +370,7 @@ class csi2rx_cov extends uvm_component;
     else if (rg == ral.protocol_config)
       lanes_at(t.data[1:0], 4'(ral.phy_config.dl_enable.get_mirrored_value()));
     else if (rg == ral.phy_config) begin
-      if (t.data[1]) reset_at(3);
+      if (t.data[1]) reset_at(3, t.t_req);
       lanes_at(2'(ral.protocol_config.active_lanes.get_mirrored_value()), t.data[6:3]);
     end
     else if (rg == ral.tpg_control) begin
@@ -391,9 +398,11 @@ class csi2rx_cov extends uvm_component;
     cg_lane.sample(0);
   endfunction
 
-  local function void reset_at(int unsigned kind);
-    cv_rst   = kind;
-    cv_state = (tap.dma_busy === 1'b1) ? 2 : (ctrl.in_burst() ? 1 : 0);
+  // t0: time of the register write, negative for resetn.
+  local function void reset_at(int unsigned kind, realtime t0 = -1.0);
+    cv_rst = kind;
+    if (t0 < 0.0) cv_state = (tap.dma_busy === 1'b1) ? 2 : (ctrl.in_burst() ? 1 : 0);
+    else cv_state = (busy_t >= t0) ? 2 : ((burst_t >= t0) ? 1 : 0);
     cg_reset.sample();
     if (kind <= 1) begin
       soft_q   = 1'b0;
@@ -402,7 +411,7 @@ class csi2rx_cov extends uvm_component;
     end
     if (kind != 3) begin
       sensor_open = '{default: 1'b0};
-      vc1_seen    = 1'b0;
+      vc_seen     = '{default: 1'b0};
       fn_err_seen = 1'b0;
     end
   endfunction
@@ -434,14 +443,14 @@ class csi2rx_cov extends uvm_component;
   endfunction
 
   local function void capture_end(int unsigned how);
-    cv_hdr    = vc1_seen;
+    cv_hdr    = vc_seen[0] && vc_seen[1];
     cv_map    = (ral.protocol_config.vc_exposure_map.get_mirrored_value() == 1);
     cv_end    = how;
     cv_meta   = (ral.metadata_dt_config.metadata_capture_en.get_mirrored_value() == 1);
     cv_fn_en  = (ral.metadata_dt_config.fnum_check_en.get_mirrored_value() == 1);
     cv_fn_err = fn_err_seen;
     cg_capture.sample(0);
-    vc1_seen    = 1'b0;
+    vc_seen     = '{default: 1'b0};
     fn_err_seen = 1'b0;
   endfunction
 

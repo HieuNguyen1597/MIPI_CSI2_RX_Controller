@@ -9,12 +9,14 @@
 //               - long packets outside a frame: only image and embedded lines give
 //                 frame_sync_err; soft_reset clears null_blank_seen;
 //               - metadata capture on: embedded lines before and after the first image line,
-//                 embedded line outside a frame;
+//                 embedded line outside a frame; a staggered HDR capture whose VC1 frame has a
+//                 Line Start, an embedded line and a Line End before its image lines;
 //               - metadata_dt at 0x10 and 0x2B with capture on: dt_conflict, Null packets and
 //                 RAW10 lines taken as embedded data; dt_conflict stays set until soft_reset;
-//               - VC2 and VC3: Frame Start, Frame End, lines, a short packet of code 0x08, a CRC
-//                 error, a cut burst, an unsupported Data Type and a Null packet raise nothing
-//                 but vc_unsupported_seen; the short packet is not stored.
+//               - VC2 and VC3: Frame Start, Frame End, Line Start, Line End, RAW10 and RAW12
+//                 lines, embedded lines, a short packet of code 0x08, a CRC error, a cut burst,
+//                 an unsupported Data Type and a Null packet raise nothing but
+//                 vc_unsupported_seen; the short packets are not stored.
 
 class dt_vc_test extends ctrl_base_test;
 
@@ -89,6 +91,16 @@ class dt_vc_test extends ctrl_base_test;
     flags(F_RECV, F_UNSUP | F_RES | 24'h00_000F, "embedded lines in a frame");
     send(csi2_long_pkt(2'd0, 6'h12, rand_bytes(8)));
     flags(F_SYNC0, F_UNSUP, "embedded line outside a frame");
+    begin
+      int unsigned k = 0;
+      hdr_pkts(q, 1'b0);
+      while (q[k].vc != 2'd1) k++;
+      q.insert(k + 1, csi2_short_pkt(2'd1, 6'h03, 16'd0));
+      q.insert(k + 1, csi2_long_pkt(2'd1, 6'h12, rand_bytes(16)));
+      q.insert(k + 1, csi2_short_pkt(2'd1, 6'h02, 16'd0));
+      send_all(q);
+    end
+    flags(F_RECV, F_UNSUP | F_RES | 24'h00_000F, "Line Start, embedded line, Line End on VC1");
     expect_reg(env.ral.core_status, 32'h0, "with metadata capture on", ST_MASK);
 
     `uvm_info("DT_VC", "metadata_dt 0x10 with capture on", UVM_LOW)
@@ -115,15 +127,20 @@ class dt_vc_test extends ctrl_base_test;
       csi2_pkt t = line_pkt(2'd2);
       c.crc_xor = 16'h0100;
       t.trunc   = 30;
-      send(csi2_short_pkt(2'd2, CSI2_DT_FS, 16'd1));
-      send(line_pkt(2'd2));
-      send(csi2_short_pkt(2'd3, CSI2_DT_FE, 16'd1));
-      send(csi2_short_pkt(2'd2, 6'h08, 16'($urandom())));
+      for (int v = 2; v <= 3; v++) begin
+        send(csi2_short_pkt(2'(v), CSI2_DT_FS, 16'd1));
+        send(csi2_short_pkt(2'(v), 6'h02, 16'd0));
+        send(line_pkt(2'(v)));
+        send(line_pkt(2'(v), CSI2_DT_RAW12));
+        send(csi2_long_pkt(2'(v), 6'h12, rand_bytes(12)));
+        send(csi2_short_pkt(2'(v), 6'h03, 16'd0));
+        send(csi2_short_pkt(2'(v), CSI2_DT_FE, 16'd1));
+        send(csi2_short_pkt(2'(v), 6'h08, 16'($urandom())));
+      end
       send(c);
       send(t);
       send(csi2_long_pkt(2'd3, 6'h24, rand_bytes(12)));
       send(csi2_long_pkt(2'd2, 6'h10, rand_bytes(12)));
-      send(csi2_long_pkt(2'd3, 6'h12, rand_bytes(12)));
       flags('0, 24'h00_01FF, "packets on VC2 and VC3");
       expect_reg(env.ral.core_status, ST_VC, "after packets on VC2 and VC3", ST_MASK);
       drain_gsp();

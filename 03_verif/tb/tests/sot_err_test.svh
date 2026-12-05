@@ -2,6 +2,7 @@
 // Description : Start-of-Transmission error status, in PPI mode on +LANES lanes. After the
 //               bring-up:
 //               - errsoths on each lane in turn: LANE_STATUS laneX_sot_error is set and stays set;
+//                 errsoths held for a whole burst on the last lane: the packet is still received;
 //               - errsotsynchs on the last lane: laneX_sot_sync_error, and LANE_ALIGN_STATUS gives
 //                 abort_sync_err with abort_lane_sync_seen 0 for that lane only; the same when
 //                 that lane still gives its bytes, which are not taken;
@@ -40,6 +41,9 @@ class sot_err_test extends ctrl_base_test;
       ls[8 * x + 1] = 1'b1;
       expect_reg(env.ral.lane_status, ls, $sformatf("after errsoths on lane %0d", x));
     end
+    send(csi2_short_pkt(2'd0, 6'h08, 16'h0011), '0, '0, 4'(1 << last));
+    #(2000.0);
+    expect_reg(env.ral.lane_status, ls, "after errsoths held on the last lane");
 
     `uvm_info("SOT_ERR", $sformatf("errsotsynchs on lane %0d", last), UVM_LOW)
     send(csi2_short_pkt(2'd0, 6'h08, 16'h00FF), '0, 4'(1 << last));

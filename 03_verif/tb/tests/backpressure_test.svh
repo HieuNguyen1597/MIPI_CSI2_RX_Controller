@@ -13,6 +13,9 @@
 //               progress, and the frames after it are received whole.
 //               BUFFER_STATUS.linebuf_overflow must stay 0: Control FSM stops the payload within
 //               the reaction budget of Line Buffer.
+//               Then soft_reset with TREADY held low and two lines in the stream FIFO, the ISP
+//               reset with the IP: the lines are discarded, and the frames after it are received
+//               whole.
 //               stream_sb compares the stream, axis_monitor checks that a beat waiting for TREADY
 //               does not change.
 
@@ -90,6 +93,23 @@ class backpressure_test extends ctrl_base_test;
     rd(env.ral.buffer_status, v);
     if (v[env.ral.buffer_status.linebuf_overflow.get_lsb_pos()] !== 1'b0)
       fail($sformatf("BUFFER_STATUS 0x%08h: linebuf_overflow set", v));
+
+    // The ISP is reset by the same software sequence (MAS 6.14): the beat waiting at the output
+    // and the lines in the stream FIFO are discarded.
+    `uvm_info("BACKPRESSURE", "soft_reset with TREADY held low", UVM_LOW)
+    env.stream_sb.wait_drained();
+    sink.hold(1'b1);
+    frame(2);
+    #(3000.0);
+    env.axis.mon.isp_reset = 1'b1;
+    soft_reset(1'b1);
+    env.stream_sb.discard_expected();
+    #(500.0);
+    soft_reset(1'b0);
+    #(2000.0);
+    env.axis.mon.isp_reset = 1'b0;
+    sink.hold(1'b0);
+    repeat (2) frame(frame_h);
   endtask
 
 endclass

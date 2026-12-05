@@ -1,7 +1,9 @@
 // File        : axis_monitor.svh
 // Description : Publishes every AXI4-Stream transfer, sampled on the rising edge of aclk out of
 //               reset. Errors: TVALID unknown out of reset, and TVALID falling or TDATA, TKEEP,
-//               TLAST, TUSER or TID changing while a beat waits for TREADY.
+//               TLAST, TUSER or TID changing while a beat waits for TREADY. isp_reset is set by
+//               a test while the sink is reset with the IP by software (soft_reset forces TVALID
+//               low, MAS 6.14): the beat waiting is dropped, with no error.
 //               Self-check: with fault set, the next cycle in which a beat waits is taken as if
 //               TVALID were low, fault times.
 
@@ -12,6 +14,7 @@ class axis_monitor extends uvm_monitor;
   virtual axis_if                vif;
   uvm_analysis_port #(axis_beat) ap;
   int unsigned                   fault;
+  bit                            isp_reset;
 
   local int unsigned n_beats;
   local int unsigned n_unknown;
@@ -33,7 +36,7 @@ class axis_monitor extends uvm_monitor;
     logic valid;
     forever begin
       @(posedge vif.aclk);
-      if (vif.aresetn !== 1'b1) begin
+      if (vif.aresetn !== 1'b1 || isp_reset) begin
         waiting = 1'b0;
         stall   = 0;
         continue;

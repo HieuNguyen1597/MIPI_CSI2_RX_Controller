@@ -39,6 +39,8 @@ class csi2_tx_cfg extends uvm_object;
   // drawn per burst. A negative value takes the range of the PHY model at the line rate.
   int          trailer_min   = -1;
   int          trailer_max   = -1;
+  // PPI mode: trailing bytes added on lane x alone, so that the lanes do not end together.
+  int unsigned trail_extra [4] = '{default: 0};
 
   function new(string name = "csi2_tx_cfg");
     super.new(name);

@@ -1,5 +1,5 @@
 // File        : axi_err_test.svh
-// Description : Write error responses of the AXI4 memory (MAS 6.15, 9.3 Table 9-3), in PPI mode on
+// Description : Write error responses of the AXI4 memory (MAS 6.15 and 9.3), in PPI mode on
 //               +LANES lanes, RAW10 frames of 64 x 4 on VC0 with metadata capture, stream path
 //               enabled. The memory answers one burst of a frame with SLVERR or DECERR, chosen by
 //               its address:

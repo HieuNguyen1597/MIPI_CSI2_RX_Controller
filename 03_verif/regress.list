@@ -22,6 +22,13 @@ ppi  def    bringup_test  6  +STOP_NS=330000
 ppi  def    bringup_test  7  +DT=RAW12 +FRAME_W=250
 ppi  def    bringup_test  8  +DT=RAW12 +FRAME_W=250 +STREAM_FORMAT=1
 ppi  def    bringup_test  9  +FRAME_W=260
+ppi  def    bringup_test  10 +LANES=1 +RATE=500
+ppi  def    bringup_test  11 +LANES=1 +RATE=1000
+ppi  def    bringup_test  12 +RATE=1000
+phy  def    bringup_test  7  +LANES=1 +RATE=1000
+ppi  mmsync csr_test      1  +CLK_PROFILE=MIN
+ppi  mmsync csr_test      2  +CLK_PROFILE=LITE50
+ppi  mmsync csr_test      3  +CLK_PROFILE=LITE200
 ppi  def    irq_test      1
 ppi  def    irq_test      2  +LANES=1
 ppi  def    irq_test      3  +CLK_PROFILE=LITE50
@@ -78,6 +85,9 @@ ppi  def    dma_hdr_test  2  +LANES=1
 ppi  def    dma_hdr_test  3  +FRAME_W=2688 +FRAME_H=1520 +CAPTURES=2
 ppi  def    axi_err_test  1
 ppi  def    axi_err_test  2  +LANES=1
+ppi  def    axi_err_test  3  +IRQ_ENABLE=0
+ppi  def    dma_err_test  3  +IRQ_ENABLE=0
+ppi  def    dma_err_test  4  +B_WAIT=100
 ppi  mmsync axi_err_test  1
 ppi  def    format_test   1
 ppi  def    format_test   2  +LANES=1
@@ -86,11 +96,13 @@ ppi  def    backpressure_test  1
 ppi  def    backpressure_test  2  +LANES=1
 ppi  def    backpressure_test  3  +AXIS_MHZ=100
 ppi  def    backpressure_test  4  +CLK_PROFILE=MIN
+ppi  def    backpressure_test  5  +IRQ_ENABLE=FFFFFF
 ppi  def    stream_gate_test  1
 ppi  def    stream_gate_test  2  +LANES=1
 ppi  mmsync stream_gate_test  1
 ppi  def    fmtbridge_test  1
 ppi  def    fmtbridge_test  2  +LANES=1
+ppi  def    fmtbridge_test  3  +IRQ_ENABLE=FFFFFF
 ppi  def    lane_test     1
 ppi  def    lane_test     2  +LANES=1
 ppi  def    lane_test     3  +LANES=2
@@ -138,6 +150,7 @@ ppi  sync3  random_test   1
 ppi  sync3  random_test   2
 ppi  axi32  param_test    1
 ppi  axi32  param_test    2  +LANES=1
+ppi  axi32  param_test    3  +MAX_BURST=0
 ppi  axi32  bringup_test  1
 ppi  axi32  csr_test      1
 ppi  axi32  random_test   1
@@ -150,12 +163,14 @@ ppi  ecc0   random_test   1
 ppi  ecc0   random_test   2
 ppi  small  param_test    1
 ppi  small  param_test    2  +LANES=1
+ppi  small  param_test    3  +AW_WAIT=40
 ppi  small  bringup_test  1
 ppi  small  csr_test      1
 ppi  small  random_test   1
 ppi  small  random_test   2
 ppi  large  param_test    1
 ppi  large  param_test    2  +LANES=1
+ppi  large  param_test    3  +MAX_BURST=1 +B_WAIT=300
 ppi  large  bringup_test  1
 ppi  large  csr_test      1
 ppi  large  random_test   1

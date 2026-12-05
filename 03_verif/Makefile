@@ -43,6 +43,7 @@ MAS_DIR      ?= $(HERE)/../docs/specs/MAS_v1.5_md
 # Coverage: COV=1 builds with code and functional coverage of the DUT, in a build of its own.
 COV          ?= 0
 IMC          ?= imc
+COV_EXCL     ?= $(HERE)/cov/exclusions.tcl
 UVM_HOME     ?= CDNS-1.2
 CXX_OPT      ?= -O1
 
@@ -99,10 +100,12 @@ WAVE_TCL      = $(BUILD_DIR)/waves/$(TEST)_s$(SEED).tcl
 WAVE_ARGS     = $(if $(filter 1,$(WAVES)),-input $(WAVE_TCL))
 
 # Elaboration of a configuration with ELAB_FAIL, log $(1): st=PASS when xrun fails and an error
-# message names the parameter.
+# message names the parameter. Xcelium prints the message of a $error above its *E line. The
+# lines go through a file: with pipefail, grep -q closing a pipe early would fail the writer.
 elab_check = cd $(BUILD_DIR) && $(XRUN) $(XRUN_ARGS) -elaborate -l $(1) \
   > $(BUILD_DIR)/elab_stdout.txt 2>&1; rc=$$?; \
-  if [ $$rc -ne 0 ] && grep -A4 -E '$(ERR_REGEX)' $(1) | grep -q '$(ELAB_FAIL)'; \
+  grep -B3 -A4 -E '$(ERR_REGEX)' $(1) > $(BUILD_DIR)/elab_err.txt; \
+  if [ $$rc -ne 0 ] && grep -q '$(ELAB_FAIL)' $(BUILD_DIR)/elab_err.txt; \
   then st=PASS; else st=FAIL; fi
 
 # Entries of filelist $(1), with relative paths taken from directory $(2).
@@ -139,6 +142,7 @@ help:
 	@echo "  PLUSARGS  extra plusargs of a run"
 	@echo "  COV       1: build and run with coverage of the DUT (a build of its own)"
 	@echo "  IMC       coverage tool of cov-report (default imc)"
+	@echo "  COV_EXCL  exclusions applied by cov-report (default cov/exclusions.tcl, empty for none)"
 	@echo "  RTL_BASE, RTL_FILELIST, PHY_HOME, WORK, XRUN, UVM_HOME, CXX_OPT"
 	@echo "  CSR_XLSX, MAS_DIR, PYTHON (make ral)"
 	@echo ""
@@ -237,11 +241,14 @@ cov-report:
 	mkdir -p $(COV_OUT); \
 	{ echo "merge $$(echo $$runs) -initial_model union_all -out $(COV_WORK)/merged -overwrite"; \
 	  echo "load -run $(COV_WORK)/merged"; \
+	  [ -z "$(COV_EXCL)" ] || cat $(COV_EXCL); \
 	  echo "report -summary -inst -metrics overall:block:expression:toggle:fsm:covergroup" \
 	       "-out $(COV_OUT)/summary.txt"; \
 	  echo "report -detail -metrics covergroup -all -out $(COV_OUT)/covergroups.txt"; \
 	  echo "report -detail -inst -metrics block:expression:toggle:fsm -uncovered" \
 	       "-out $(COV_OUT)/code_uncovered.txt"; \
+	  echo "report -detail -inst -metrics block:expression:toggle:fsm -excludes -exclComments" \
+	       "-out $(COV_OUT)/code_excluded.txt"; \
 	  echo "exit"; } > $(COV_WORK)/report.tcl; \
 	$(IMC) -exec $(COV_WORK)/report.tcl -nocopyright > $(COV_OUT)/imc.log 2>&1; rc=$$?; \
 	echo "cov-report rc=$$rc: $$(echo $$runs | wc -w) runs, reports in $(COV_OUT)," \
